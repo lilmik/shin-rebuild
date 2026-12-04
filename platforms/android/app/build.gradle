@@ -1,0 +1,21 @@
+plugins { id 'com.android.application' }
+def root = file('../../..').canonicalFile
+android {
+ namespace 'org.libaichuan.shin'
+ compileSdk 36
+ ndkVersion '28.2.13676358'
+ defaultConfig {
+  applicationId 'org.libaichuan.shin'
+  minSdk 26
+  targetSdk 35
+  versionCode 334
+  versionName '0.3.34'
+  ndk { abiFilters 'arm64-v8a' }
+  externalNativeBuild { cmake { arguments '-DANDROID_STL=c++_shared'; targets 'main' } }
+ }
+ externalNativeBuild { cmake { path '../CMakeLists.txt'; version '3.22.1' } }
+ sourceSets.main.java.srcDirs += [new File(root, 'build/portable-deps/SDL2-2.30.11/android-project/app/src/main/java')]
+ sourceSets.main.assets.srcDirs = [new File(root,'build/mobile-assets')]
+ androidResources { noCompress += ['RES','flac','rgba'] }
+ buildTypes { release { minifyEnabled false; signingConfig signingConfigs.debug } }
+}

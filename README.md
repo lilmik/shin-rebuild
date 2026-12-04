@@ -1,3 +1,5 @@
+Current platform status and mobile changes: [CURRENT_STATUS.md](CURRENT_STATUS.md) (2026-12-04).
+
 # SHIN Rebuild · 蜡笔小新初代重建
 
 ![蜡笔小新温馨客厅时光：项目作者创作的展示图](docs/images/living-room.png)

@@ -1,0 +1,11 @@
+{
+  "app": {
+    "bundleName": "org.libaichuan.shin",
+    "vendor": "libaichuan",
+    "versionCode": 327,
+    "versionName": "0.3.27",
+    "buildVersion": "1",
+    "icon": "$media:shin",
+    "label": "$string:app_name"
+  }
+}
