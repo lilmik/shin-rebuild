@@ -2,7 +2,7 @@
 import argparse, hashlib, shutil, urllib.request, zipfile, tarfile
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
-p=argparse.ArgumentParser();p.add_argument('--platform',choices=['android','harmony'],required=True);p.add_argument('--assets',type=Path,default=ROOT/'build/flac_assets');args=p.parse_args()
+p=argparse.ArgumentParser();p.add_argument('--platform',choices=['android','harmony'],required=True);p.add_argument('--assets',type=Path,default=(ROOT/'assets' if (ROOT/'assets/RESOURCE.RES').exists() else ROOT/'build/flac_assets'));args=p.parse_args()
 deps=ROOT/'build/portable-deps';deps.mkdir(parents=True,exist_ok=True)
 def download(url,directory,archive):
  target=deps/directory

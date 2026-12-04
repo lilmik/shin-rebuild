@@ -1,5 +1,7 @@
 Current platform status and mobile changes: [CURRENT_STATUS.md](CURRENT_STATUS.md) (2026-12-04).
 
+当前维护说明：游戏运行素材现放在仓库根目录 `assets/`，包括 RESOURCE.RES、RESOURCE、bgm 和 overrides；不包含个人存档。桌面构建后可用 `--assets /path/to/repository/assets` 指定素材目录，移动端素材准备工具优先使用该目录。源码许可证不重新授权原版美术与音频，素材与源码需分别理解其权利归属。早期文档中“仓库暂不包含素材”的说明属于历史状态。
+
 # SHIN Rebuild · 蜡笔小新初代重建
 
 ![蜡笔小新温馨客厅时光：项目作者创作的展示图](docs/images/living-room.png)
