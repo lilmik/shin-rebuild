@@ -292,6 +292,7 @@ public:
   throw std::runtime_error("object event not bound: "+std::to_string(id));
  }
  int&global(unsigned a)override{return globals_[a];}
+ void mobile_safe_camera(int width,int origin){scene_.camera.right=std::max(scene_.camera.left,std::min(scene_.camera.right,int(width*.80)-origin-64));}
  int camera_x()const override{return scene_.camera.pixel_x;}int camera_y()const override{return scene_.camera.pixel_y;}
  void render(PlayerPayload&p)override{if(target_)render_player(p,assets_,*target_);}
  int call(unsigned id,PlayerPayload&p,std::initializer_list<std::int64_t> args)override{
