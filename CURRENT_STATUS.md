@@ -1,14 +1,16 @@
-# 当前维护状态（2026-12-04）
+# 当前维护状态（2026-12-15）
 
-当前源码包含桌面跨平台与移动端适配。各平台版本并未同步发布，请以对应产物版本为准。
+版本 0.3.36 覆盖六个平台。下载与运行方式见 [README](README.md)。
 
-| 平台 | 最新交付 | 完成及验证情况 |
+| 平台 | 发布格式 | 验证范围与限制 |
 | --- | --- | --- |
-| Windows / Switch | 0.3.25 | 此后的共用源码含相机改动，尚未重新交付对应安装包 |
-| Linux | 0.3.29 AppImage | SDL/混音库静态链接，用户确认启动 Esc、关内 Esc、相机问题已解决 |
-| macOS | 0.3.29 Universal | Intel + Apple Silicon；用户确认测试正常；未做 Apple 公证 |
-| Android | 0.3.34 ARM64 | 优化构建、强制横屏、触控和 GLES3；仍处于人工测试迭代阶段 |
-| HarmonyOS NEXT | 原生工程准备 | 尚无 SDK、调试签名及 HAP 运行验证，不能视为已发布 |
+| Windows x64 | ZIP | 原生 GUI 程序，保留关卡与小游戏调试入口 |
+| Switch | NRO / NSP | 校验程序与安装包结构，待 0.3.36 实机测试 |
+| Linux | 两个 AppImage | 分别面向 x86_64 与 aarch64，使用静态 SDL 库 |
+| macOS | Universal ZIP | x86_64 和 arm64 双架构，临时签名，无 Apple 公证 |
+| Android | ARM64 APK | 沿用测试签名，触控操作需继续实机验证 |
+| 3DS | 3DSX / CIA | Azahar 短测与 RomFS 文件比对，实机未验证 |
+| HarmonyOS NEXT | 工程准备 | 未纳入本次发布 |
 
 ## Android 最近变更
 

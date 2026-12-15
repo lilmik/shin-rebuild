@@ -22,9 +22,9 @@ for i in range(count):
  arch.append(cpu)
 if not {0x01000007,0x0100000c}.issubset(arch):raise ValueError('Both Intel and Apple Silicon required')
 app=exe.split('/Contents/')[0];prefix=app+'/Contents/Resources/assets/'
-readme="""macOS Universal 0.3.29 — 蜡笔小新1-重构版
+readme="""macOS Universal 0.3.36 — 蜡笔小新1-重构版
 已验证同时包含 arm64 与 x86_64。解压后运行 SHIN.app，macOS 11.0及以上。
-完整原版素材仅在这个本地包内附加，没有上传到GitHub。
+随包提供运行素材，源码许可不涵盖游戏素材。
 应用采用临时本地签名，未进行Developer ID签名和Apple公证，首次运行可能需要在系统设置中允许。
 F10切换显示效果，F11全屏，方向键/空格/Enter操作，F6退出小游戏。部分Mac键盘需要Fn。
 命令行调试：SHIN.app/Contents/MacOS/SHIN --fresh-start --boss-stage 7
@@ -32,7 +32,7 @@ F10切换显示效果，F11全屏，方向键/空格/Enter操作，F6退出小�
 已在GitHub Actions完成双架构构建、lipo校验、二进制签名验证和--help启动检查。尚未在真实Intel/Apple Silicon Mac上完整运行关卡或验证声画。
 包内不附带源码；许可证保留在应用内部，游戏原版素材不受源码GPL许可证重新授权。
 """
-manifest={'architectures':['x86_64','arm64'],'executable_sha256':hashlib.sha256(data).hexdigest(),'assets_archive_sha256':hashlib.sha256((args.assets/'RESOURCE.RES').read_bytes()).hexdigest(),'assets_uploaded_to_github':False}
+manifest={'architectures':['x86_64','arm64'],'executable_sha256':hashlib.sha256(data).hexdigest(),'assets_archive_sha256':hashlib.sha256((args.assets/'RESOURCE.RES').read_bytes()).hexdigest(),'runtime_assets_included':True}
 def add(z,name,content):
  info=zipfile.ZipInfo(name);info.create_system=3;info.external_attr=(stat.S_IFREG|0o644)<<16;info.compress_type=zipfile.ZIP_DEFLATED;z.writestr(info,content)
 with zipfile.ZipFile(args.output,'w',compression=zipfile.ZIP_DEFLATED,compresslevel=1) as z:

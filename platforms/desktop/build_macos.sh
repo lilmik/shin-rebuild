@@ -18,10 +18,11 @@ for size in 16 32 128 256 512; do
  sips -z "$((size*2))" "$((size*2))" "$root/platforms/desktop/AppIcon.png" --out "$build/AppIcon.iconset/icon_${size}x${size}@2x.png" >/dev/null
 done
 iconutil -c icns "$build/AppIcon.iconset" -o "$app/Contents/Resources/AppIcon.icns"
-printf '%s\n' 'Copy your local assets folder contents here before launching.' > "$app/Contents/Resources/assets/README.txt"
-# Sign only the executable ad hoc: adding local copyrighted assets must not invalidate a sealed application resource manifest.
-codesign --force --sign - "$app/Contents/MacOS/SHIN"
-codesign --verify "$app/Contents/MacOS/SHIN"
+cp -R "$root/assets/." "$app/Contents/Resources/assets/"
+cp "$root/THIRD_PARTY.md" "$app/Contents/Resources/licenses/"
+codesign --force --sign - "$app"
+codesign --verify --strict "$app"
 otool -L "$app/Contents/MacOS/SHIN"
 "$app/Contents/MacOS/SHIN" --help
+"$app/Contents/MacOS/SHIN" --verify-assets
 printf 'Universal application: %s\n' "$app"

@@ -14,6 +14,11 @@
 namespace shin {
 struct ResourceEntry { std::string name; std::uint32_t offset, size; };
 class ResourceArchive {
+#ifdef SHIN_STREAM_ARCHIVE
+ // A handheld only keeps the directory resident. Each reader owns its seek position.
+ mutable std::ifstream stream_;
+ std::vector<unsigned char> bytes_;
+#else
  struct Cached{std::weak_ptr<const std::vector<unsigned char>> data;std::uintmax_t size=0;std::filesystem::file_time_type time{};};
  static std::shared_ptr<const std::vector<unsigned char>> acquire(const std::string&path){
   static std::mutex mutex;static std::map<std::string,Cached> cache;std::lock_guard<std::mutex> lock(mutex);
@@ -26,25 +31,50 @@ class ResourceArchive {
  }
  std::shared_ptr<const std::vector<unsigned char>> backing_;
  const std::vector<unsigned char>&bytes_;
+#endif
  std::vector<ResourceEntry> entries_;
  std::uint32_t u32(std::size_t p) const {
   if(p>bytes_.size() || bytes_.size()-p<4) throw std::runtime_error("truncated integer");
   return std::uint32_t(bytes_[p]) | (std::uint32_t(bytes_[p+1])<<8) | (std::uint32_t(bytes_[p+2])<<16) | (std::uint32_t(bytes_[p+3])<<24);
  }
 public:
+#ifdef SHIN_STREAM_ARCHIVE
+ explicit ResourceArchive(const std::string& path):stream_(path,std::ios::binary|std::ios::ate),bytes_(4) {
+  const auto end=stream_.tellg();
+  if(end<4)throw std::runtime_error("missing or truncated archive");
+  const auto length=std::uint64_t(end);
+  stream_.seekg(0);
+  if(!stream_.read(reinterpret_cast<char*>(bytes_.data()),4))throw std::runtime_error("archive header");
+  const auto count=u32(0);
+  if(count>65535 || count>(length-4)/28)throw std::runtime_error("invalid entry count");
+  bytes_.resize(4+count*28);
+  if(!stream_.read(reinterpret_cast<char*>(bytes_.data()+4),count*28))throw std::runtime_error("archive directory");
+#else
  explicit ResourceArchive(const std::string& path):backing_(acquire(path)),bytes_(*backing_) {
   auto count=u32(0);if(count>(bytes_.size()-4)/28)throw std::runtime_error("invalid entry count");
+  const auto length=bytes_.size();
+#endif
   for(std::uint32_t i=0;i<count;++i){std::size_t p=4+std::size_t(i)*28;
    std::size_t n=0;while(n<20 && bytes_[p+n])++n;
    ResourceEntry e{std::string(reinterpret_cast<const char*>(bytes_.data()+p),n),u32(p+20),u32(p+24)};
-   if(e.offset>bytes_.size() || e.size>bytes_.size()-e.offset)throw std::runtime_error("invalid resource range");
+   if(e.offset>length || e.size>length-e.offset)throw std::runtime_error("invalid resource range");
    entries_.push_back(e);
   }
  }
+#ifndef SHIN_STREAM_ARCHIVE
  const void* storage_identity()const{return backing_.get();}
+#endif
  const std::vector<ResourceEntry>& entries() const {return entries_;}
  std::vector<unsigned char> read(std::size_t index) const {
-  const auto&e=entries_.at(index);return {bytes_.begin()+e.offset,bytes_.begin()+e.offset+e.size};
+  const auto&e=entries_.at(index);
+#ifdef SHIN_STREAM_ARCHIVE
+  std::vector<unsigned char> result(e.size);
+  stream_.seekg(e.offset);
+  if(!stream_.read(reinterpret_cast<char*>(result.data()),e.size))throw std::runtime_error("archive read: "+e.name);
+  return result;
+#else
+  return {bytes_.begin()+e.offset,bytes_.begin()+e.offset+e.size};
+#endif
  }
 };
 }

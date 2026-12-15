@@ -3,7 +3,7 @@
 namespace shin::game {
 std::int32_t respond_player_object(PlayerPayload&p,EntityPayload&e,ObjectResponseContext&ctx,unsigned loop_budget){
  auto guard=[&](){if(loop_budget==0)throw std::runtime_error("object response scan budget exhausted");--loop_budget;};
- auto mem=[&](int address)->std::int32_t&{if(address>=0x10000&&address<0x10110)return p.at(address-0x10000);if(address>=0x20000&&address<0x20200)return e.at(address-0x20000);throw std::out_of_range("invalid logical entity address");};
+ auto mem=[&](int address)->int&{if(address>=0x10000&&address<0x10110)return p.at(address-0x10000);if(address>=0x20000&&address<0x20200)return e.at(address-0x20000);throw std::out_of_range("invalid logical entity address");};
  auto invoke=[&](std::uint32_t id,std::initializer_list<std::int64_t>args)->std::int32_t{
  if(id==0x40d7f0){p.at(0x1c)=0;p.at(0x20)=0;p.at(0x5c)=4;p.at(0x18)=0x45c740;p.at(0x24)=2;p.at(0x28)=5;return ctx.sound(0x4752e8);}
  if(id==0x40d890){p.at(0x1c)=0;p.at(0x20)=0;p.at(0x5c)=7;p.at(0x18)=0x45c748;p.at(0x24)=1;p.at(0x28)=5;return 0;}

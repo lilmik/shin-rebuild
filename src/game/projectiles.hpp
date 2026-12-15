@@ -7,9 +7,9 @@ namespace shin {
 enum class ProjectileKind { ball,water_bomb };
 struct Projectile {
  ProjectileKind kind=ProjectileKind::ball;
- std::array<std::int32_t,18> words{};
+ std::array<int,18> words{};
  std::uint8_t owner_state=1;bool explosion_queued=false;
- std::int32_t& at(unsigned o){if(o%4||o>=0x48)throw std::out_of_range("projectile field");return words[o/4];}
+ int& at(unsigned o){if(o%4||o>=0x48)throw std::out_of_range("projectile field");return words[o/4];}
  const char* resource()const{return kind==ProjectileKind::ball?"ball.app":"wbomb.app";}
 };
 struct ProjectileContext {

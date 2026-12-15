@@ -113,6 +113,8 @@ public:
   return images_.emplace(name,std::move(surface)).first->second;
  }
  void preload_images(std::initializer_list<const char*> names){for(auto name:names)image(name);}
+ // Only after destroying the scene and its queued draws, which borrow images.
+ void release_images(){images_.clear();}
  // Use the same decoder and repairs as on-demand access; cached surfaces
  // remain owned by this store for its entire lifetime.
  void preload_all_images(){

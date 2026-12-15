@@ -1,4 +1,16 @@
 /build/
+*.obj
+*.exe
+*.pdb
+/switch/build/
+/switch/dist/
+/switch/romfs/
+/switch/package/
+/switch/tools/
+/switch/SHIN_MVP.*
+/switch/build_manifest.json
+prod.keys
+title.keys
 /platforms/android/.gradle/
 /platforms/android/.cxx/
 /platforms/android/build/

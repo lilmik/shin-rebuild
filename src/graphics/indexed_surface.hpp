@@ -2,6 +2,7 @@
 #include <algorithm>
 #include <array>
 #include <cstdint>
+#include <cstring>
 #include <stdexcept>
 #include <vector>
 namespace shin {
@@ -14,6 +15,12 @@ struct IndexedSurface {
  bool clip_core=false;std::vector<std::uint32_t> border_rgb;
  std::vector<std::uint8_t> wallpaper;
  std::vector<std::uint8_t> pixels;
+#ifdef SHIN_HANDHELD
+ // Intermediate simulation steps do not need a raster pass. Keep the last
+ // complete frame intact in case the game snapshots it for the pause screen.
+ bool skip_raster=false;
+ bool half_sample=false;
+#endif
  // Optional opaque RGB overrides for manually edited artwork. Kept separate
  // from the game's indexed pixels so edits are not quantized to the old palette.
  std::vector<std::uint32_t> color_pixels;
@@ -27,8 +34,17 @@ struct IndexedSurface {
   if(w<0||h<0||std::uint64_t(w)*h>268435456)throw std::runtime_error("invalid surface size");
   pixels.assign(std::size_t(w)*h,fill);
  }
- void clear(std::uint8_t color=0){player_draws.clear();std::fill(pixels.begin(),pixels.end(),color);std::fill(border_rgb.begin(),border_rgb.end(),0);}
+ void clear(std::uint8_t color=0){
+  player_draws.clear();
+#ifdef SHIN_HANDHELD
+  if(skip_raster)return;
+#endif
+  std::fill(pixels.begin(),pixels.end(),color);std::fill(border_rgb.begin(),border_rgb.end(),0);
+ }
  void blit(const IndexedSurface& source,int x,int y,bool keyed=true,int sx=0,int sy=0,int w=-1,int h=-1,bool flip_x=false){
+#ifdef SHIN_HANDHELD
+  if(skip_raster)return;
+#endif
   // Preserve native UI art at one scale; extend its background outside the
   // original design rectangle using the same unscaled resource tiles.
   if(!clip_core&&(origin_x||origin_y)&&x==0&&y==0&&sx==0&&sy==0&&w<0&&h<0&&source.width==640&&source.height==480){
@@ -43,6 +59,32 @@ struct IndexedSurface {
   int right=std::min(w,width-x),bottom=std::min(h,height-y);
   if(clip_core){left=std::max(left,origin_x-x);top=std::max(top,origin_y-y);right=std::min(right,origin_x+640-x);bottom=std::min(bottom,origin_y+480-y); }
   if(!source.color_pixels.empty()&&border_rgb.empty())border_rgb.assign(pixels.size(),0);
+#ifdef SHIN_HANDHELD
+  // Common handheld case: solid background tiles or fully indexed sprites.
+  if(border_rgb.empty()&&!flip_x&&left<right&&sx+left>=0&&sx+right<=source.width){
+   if(half_sample){
+    // Only the odd samples reach the LCD in nearest-neighbor mode. Align
+    // to the destination grid even for clipped sprites and odd camera offsets.
+    left+=1-((x+left)&1);
+    top=std::max(top,-sy);
+    top+=1-((y+top)&1);
+    if(left>=right)return;
+    for(int j=top;j<std::min(bottom,source.height-sy);j+=2){
+     const auto*src=source.pixels.data()+(sy+j)*source.width+(sx+left);
+     auto*dst=pixels.data()+(y+j)*width+(x+left);
+     for(int k=0;k<right-left;k+=2)if(!keyed||src[k]!=254)dst[k]=src[k];
+    }
+    return;
+   }
+   for(int j=std::max(top,-sy);j<std::min(bottom,source.height-sy);++j){
+    const auto*src=source.pixels.data()+(sy+j)*source.width+(sx+left);
+    auto*dst=pixels.data()+(y+j)*width+(x+left);
+    if(!keyed)std::memcpy(dst,src,right-left);
+    else for(int k=0;k<right-left;++k)if(src[k]!=254)dst[k]=src[k];
+   }
+   return;
+  }
+#endif
   for(int j=top;j<bottom;++j){int yy=sy+j;if(yy<0||yy>=source.height)continue;
    for(int i=left;i<right;++i){int xx=sx+(flip_x?w-1-i:i);if(xx<0||xx>=source.width)continue;
     auto c=source.pixels[std::size_t(yy)*source.width+xx];

@@ -1,18 +1,29 @@
-Current platform status and mobile changes: [CURRENT_STATUS.md](CURRENT_STATUS.md) (2026-12-04).
+[下载 0.3.36](https://github.com/lilmik/shin-rebuild/releases/tag/v0.3.36) · [各平台状态](CURRENT_STATUS.md) · [更新日志](CHANGELOG.md)
 
-当前维护说明：游戏运行素材现放在仓库根目录 `assets/`，包括 RESOURCE.RES、RESOURCE、bgm 和 overrides；不包含个人存档。桌面构建后可用 `--assets /path/to/repository/assets` 指定素材目录，移动端素材准备工具优先使用该目录。源码许可证不重新授权原版美术与音频，素材与源码需分别理解其权利归属。早期文档中“仓库暂不包含素材”的说明属于历史状态。
+
 
 # SHIN Rebuild · 蜡笔小新初代重建
 
 ![蜡笔小新温馨客厅时光：项目作者创作的展示图](docs/images/living-room.png)
 
-使用 C++17 重建蜡笔小新初代横版闯关游戏，支持 Windows 和 Nintendo Switch。希望在保留原作玩法与童年记忆的同时，让这款老游戏更适合现代设备运行。
+使用 C++17 重建蜡笔小新初代横版闯关游戏。项目支持 Windows、macOS、Linux、Android、Nintendo Switch 和 Nintendo 3DS。
 
 项目借助 AI 辅助开发，目前已完成可体验的初步重建，包含七关流程、小游戏、存档与宽屏支持。部分敌人行为、Boss 战和剧情演出仍需继续对照原版，尚不代表逐帧还原完成。
 
 ## 当前版本
 
-当前源码版本为 **0.3.7**，Windows 与 Switch 同步。详见 [更新日志](CHANGELOG.md)。源码更新不包含原版游戏素材或二进制发布包。
+**0.3.36** 统一六个平台的版本号。请从 [GitHub Releases](https://github.com/lilmik/shin-rebuild/releases) 选择对应设备的安装包。
+
+| 平台 | 文件与运行方式 |
+| --- | --- |
+| Windows x64 | 解压 ZIP 后运行 SHIN.exe，保留同目录的 assets 和调试入口 |
+| macOS 11+ | 解压 Universal ZIP，适用于 Apple Silicon 和 Intel。应用为临时签名，未经 Apple 公证 |
+| Linux x86_64 / ARM64 | 用 `uname -m` 区分 x86_64 和 aarch64，给对应 AppImage 增加执行权限后运行 |
+| Android ARM64 | APK 采用项目现有测试签名。已安装其他签名的版本时请先备份存档 |
+| Switch | NRO 用于自制应用启动器，NSP 用于支持安装自制应用的环境 |
+| 3DS | 3DSX 可直接在 Azahar 中打开，CIA 用于安装。详见 [按键与构建说明](platforms/3ds/README.md) |
+
+3DS 版内置 OpenDSP。使用 Azahar 时建议将模拟速度保持在 100%，过低的速度限制可能导致声音断续。
 
 ## 原作简介
 
@@ -65,7 +76,7 @@ Current platform status and mobile changes: [CURRENT_STATUS.md](CURRENT_STATUS.m
 
 ## 源码与素材
 
-本仓库发布重建源码、配置、测试输入、项目作者创作并提供的展示图，以及用于原作版本介绍的包装和光盘图片。**不包含原版游戏程序、提取贴图、音效、音乐、密钥或安装包。** 请自行取得可合法使用的原版资源，勿将其提交到仓库。原作名称和角色等权利归各自权利人所有。
+仓库的 `assets/` 提供游戏运行资源，包括 RESOURCE.RES、RESOURCE、bgm 和 overrides。发行包单独放在 Releases。原作素材的权利归各自权利人所有。请勿提交个人存档或签名密钥。
 
 顶部图片《蜡笔小新温馨客厅时光》由项目作者 **lilmik** 创作并提供，用于项目展示及图标。它不是从原版程序提取的素材；图片的使用说明见 [展示图说明](docs/images/NOTICE.md)。
 
@@ -84,7 +95,7 @@ cmake --build build --config Release --target shin_progress
 .\build\Release\SHIN_Level1.exe --assets "你的资源目录/RESOURCE.RES" --width 1280 --height 720
 ```
 
-当前发行音频采用 FLAC。BGM 在播放前整曲解码为 PCM，仅保留当前与待切换曲目；图像在启动时预加载。资源需由使用者自行合法准备，仓库不提供音轨转换结果。
+桌面版本使用 FLAC 音频。3DS 在构建时将音乐转为 IMA ADPCM，并将音效转为 PCM16。
 
 方向键移动/跳跃，空格使用武器，Enter 暂停/确认，Esc 返回菜单，F11 切换全屏。
 

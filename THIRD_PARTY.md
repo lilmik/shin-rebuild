@@ -6,7 +6,9 @@ Dependencies are installed separately and retain their own license terms. This r
 - libnx and devkitPro toolchain/portlibs: external Switch build dependencies; retain their upstream license notices and comply with applicable distribution requirements.
 - SDL2 and SDL2_mixer: external dependencies under the zlib license; codec libraries may have separate requirements. Review the exact devkitPro portlibs versions before binary distribution.
 - hacBrewPack and its bundled cryptographic dependencies: not bundled in this source repository. The historical local packager carries GPLv2 and separate dependency notices; independently review version compatibility and distribution terms before bundling it. It is a separate packaging tool, not linked into the game.
-- Original game assets, audio, artwork, proprietary executables and decompiler artifacts: not distributed here. No permission for them is granted by LICENSE.
+- The runtime assets in assets/ retain their respective rights holders. The code license does not grant rights to the artwork or audio.
+- Nintendo 3DS builds embed [OpenDSP](https://github.com/Cellenseres/OpenDSP/tree/5629b9108aa479180bc54d9f4a42cfa1466b4b59) under BSD-2-Clause. The accompanying licenses and notices are in RomFS licenses.txt.
+- Linux AppImages include the [AppImage type 2 runtime](https://github.com/AppImage/type2-runtime). The AppImage build script verifies each architecture's SHA-256 before packaging.
 
 A source publication is not a completed license review for distributing every possible compiled dependency combination.
 
