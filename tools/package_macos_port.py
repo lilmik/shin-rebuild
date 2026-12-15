@@ -1,5 +1,5 @@
 """Assemble a local macOS Universal app with locally owned game assets.
-The CI artifact contains no original game assets. Preserve ditto zip metadata.
+Legacy helper for unsigned asset directories. Modern CI bundles are complete.
 """
 import argparse,io,json,stat,struct,zipfile,hashlib
 from pathlib import Path
@@ -22,6 +22,8 @@ for i in range(count):
  arch.append(cpu)
 if not {0x01000007,0x0100000c}.issubset(arch):raise ValueError('Both Intel and Apple Silicon required')
 app=exe.split('/Contents/')[0];prefix=app+'/Contents/Resources/assets/'
+if prefix+"RESOURCE.RES" in appzip.namelist():
+ raise SystemExit("Assets already bundled. Use the signed CI application directly.")
 readme="""macOS Universal 0.3.36 — 蜡笔小新1-重构版
 已验证同时包含 arm64 与 x86_64。解压后运行 SHIN.app，macOS 11.0及以上。
 随包提供运行素材，源码许可不涵盖游戏素材。

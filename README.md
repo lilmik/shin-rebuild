@@ -1,7 +1,5 @@
 [下载 0.3.36](https://github.com/lilmik/shin-rebuild/releases/tag/v0.3.36) · [各平台状态](CURRENT_STATUS.md) · [更新日志](CHANGELOG.md)
 
-
-
 # SHIN Rebuild · 蜡笔小新初代重建
 
 ![蜡笔小新温馨客厅时光：项目作者创作的展示图](docs/images/living-room.png)
@@ -109,7 +107,7 @@ cmake --build build --config Release --target shin_progress
 
 ## Nintendo Switch
 
-`switch/` 包含基于 libnx、SDL2、SDL2_mixer 的移植。构建脚本使用固定版本 devkitPro Docker 镜像，需要 Docker，并显式传入本地素材目录：
+`switch/` 包含基于 libnx、SDL2、SDL2_mixer 的移植。构建脚本使用固定版本 devkitPro Docker 镜像，需要 Docker，默认使用仓库的 `assets/`。也可以指定其他素材目录。
 
 ```powershell
 .\switch\build_switch.ps1 -Assets "你的资源目录"

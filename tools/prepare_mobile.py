@@ -1,5 +1,5 @@
-"""Stage local mobile assets and pinned dependencies. Never upload the output."""
-import argparse, hashlib, shutil, urllib.request, zipfile, tarfile
+"""Stage mobile runtime assets and pinned dependencies for local packaging."""
+import argparse, hashlib, shutil, urllib.request, zipfile, tarfile, tempfile
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
 p=argparse.ArgumentParser();p.add_argument('--platform',choices=['android','harmony'],required=True);p.add_argument('--assets',type=Path,default=(ROOT/'assets' if (ROOT/'assets/RESOURCE.RES').exists() else ROOT/'build/flac_assets'));args=p.parse_args()
@@ -27,11 +27,24 @@ if args.platform=='harmony':
 if not (args.assets/'RESOURCE.RES').is_file():raise SystemExit('A complete local asset folder is required (--assets PATH).')
 target=ROOT/'build/mobile-assets/assets'
 target.mkdir(parents=True,exist_ok=True)
-# Copy only runtime files, never source, scripts, saves or credentials.
-for name in ['RESOURCE.RES','_inmm.ini']:
- if (args.assets/name).exists():shutil.copy2(args.assets/name,target/name)
-for name in ['RESOURCE','bgm','overrides']:
- shutil.copytree(args.assets/name,target/name,dirs_exist_ok=True)
+# Gradle packs every file in this directory, even files missing from the manifest.
+# Preserve obsolete files outside its input tree rather than shipping old saves.
+allowed={'RESOURCE.RES','_inmm.ini','RESOURCE/CHAR.CFG','RESOURCE/EDIT.CFG',
+         'RESOURCE/SHIN.DRV','RESOURCE/START.CFG','RESOURCE/game.dat','RESOURCE/speed.dat'}
+for pattern in ('RESOURCE/*.flac','bgm/*.flac','overrides/*.rgba'):
+ allowed.update(p.relative_to(args.assets).as_posix() for p in args.assets.glob(pattern) if p.is_file())
+if target.is_symlink() or target.resolve() != target or any(p.is_symlink() for p in target.rglob('*')):
+ raise SystemExit('Invalid staging directory')
+stale=[p for p in target.rglob('*') if p.is_file() and p.relative_to(target).as_posix() not in allowed|{'manifest.txt'}]
+if stale:
+ backup=Path(tempfile.mkdtemp(prefix='mobile-stale-',dir=ROOT/'build'))
+ for f in stale:
+  saved=backup/f.relative_to(target)
+  saved.parent.mkdir(parents=True,exist_ok=True)
+  f.replace(saved)
+for name in sorted(allowed):
+ (target/name).parent.mkdir(parents=True,exist_ok=True)
+ shutil.copy2(args.assets/name,target/name)
 lines=[]
 for file in sorted(target.rglob('*')):
  if file.is_file() and file.name!='manifest.txt':lines.append(f'{hashlib.sha256(file.read_bytes()).hexdigest()} {file.stat().st_size} {file.relative_to(target).as_posix()}')
