@@ -2,7 +2,7 @@
   "license": "GPL-3.0-only",
   "original_game_assets_included": true,
   "author_artwork_included": true,
-  "source_version": "0.3.37",
+  "source_version": "0.3.38",
   "status": "Runtime assets in assets/. Binaries distributed via GitHub Releases.",
   "developer_tools_included": true
 }

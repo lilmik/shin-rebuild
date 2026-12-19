@@ -1,4 +1,4 @@
-[下载 0.3.37](https://github.com/lilmik/shin-rebuild/releases/tag/v0.3.37) · [各平台状态](CURRENT_STATUS.md) · [更新日志](CHANGELOG.md)
+[下载 0.3.38](https://github.com/lilmik/shin-rebuild/releases/tag/v0.3.38) · [各平台状态](CURRENT_STATUS.md) · [更新日志](CHANGELOG.md)
 
 # SHIN Rebuild · 蜡笔小新初代重建
 
@@ -10,7 +10,7 @@
 
 ## 当前版本
 
-**0.3.37** 提供 macOS 通用版和 HarmonyOS NEXT 原生 ARM64 开发包。Windows、Linux、Android、Switch 和 3DS 请下载 [0.3.36](https://github.com/lilmik/shin-rebuild/releases/tag/v0.3.36)。
+**0.3.38** 修复 HarmonyOS NEXT 退出时状态栏闪现和画面缩小的问题。macOS 通用版请下载 [0.3.37](https://github.com/lilmik/shin-rebuild/releases/tag/v0.3.37)。Windows、Linux、Android、Switch 和 3DS 请下载 [0.3.36](https://github.com/lilmik/shin-rebuild/releases/tag/v0.3.36)。
 
 | 平台 | 文件与运行方式 |
 | --- | --- |

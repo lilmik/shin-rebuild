@@ -1,0 +1,70 @@
+--- a/video/openharmony/SDL_openharmonywindow.c
++++ b/video/openharmony/SDL_openharmonywindow.c
+@@ -133,4 +133,9 @@
+ {
+     if (window == OPENHARMONY_Window) {
++        // SHIN: restoring bars before EGL teardown resizes the visible game.
++        // The next window owns its own system bar policy.
++        if (window->is_destroying && fullscreen == SDL_FULLSCREEN_OP_LEAVE) {
++            return SDL_FULLSCREEN_SUCCEEDED;
++        }
+         const bool show_bars = (fullscreen == SDL_FULLSCREEN_OP_LEAVE);
+         if (!SDL_OpenHarmonyToggleSystemBars(show_bars, show_bars)) {
+--- a/core/openharmony/SDL_openharmony.c
++++ b/core/openharmony/SDL_openharmony.c
+@@ -74,4 +74,6 @@
+ static CommonEvent_Subscriber *commonevent_subscriber = NULL;
+ static napi_ref ability_object_ref = NULL;
++static napi_threadsafe_function finish_ability;
++static bool ability_destroyed;  // Only touched on the ArkTS thread.
+ static napi_ref atmanager_ref = NULL;
+ static napi_ref window_ref = NULL;
+@@ -946,4 +948,5 @@
+ static napi_value SDL_JS_UIAbility_OnDestroy(napi_env env, napi_callback_info info)
+ {
++    ability_destroyed = true;
+     SDL_FlushEvents(SDL_EVENT_FIRST, SDL_EVENT_LAST);
+     SDL_SendQuit();
+@@ -1084,4 +1087,23 @@
+     SetNapiObjField(env, prototype, "onMemoryLevel", CreateNapiFunction(env, "onMemoryLevel", SDL_JS_UIAbility_OnMemoryLevel, NULL));
+     SetNapiObjField(env, prototype, "onConfigurationUpdate", CreateNapiFunction(env, "onConfigurationUpdate", SDL_JS_UIAbility_OnConfigurationUpdate, NULL));
++}
++
++// SHIN: return control to the UIAbility instead of calling exit() from SDL_main.
++static void FinishAbility(napi_env env, napi_value callback, void *context, void *data)
++{
++    if (env && !ability_destroyed) {
++        napi_value ability = GetNapiRefValue(env, ability_object_ref);
++        CallNapiMethod(env, GetNapiObjField(env, ability, "context"), "terminateSelf", 0, NULL);
++    }
++}
++
++void SHIN_FinishAbility(void)
++{
++    if (!finish_ability || CallNapiThreadsafeFunction(finish_ability, NULL, napi_tsfn_nonblocking) != napi_ok) {
++        OH_LOG_Print(LOG_APP, LOG_ERROR, LOG_DOMAIN, "SHINExit", "Unable to schedule terminateSelf");
++    }
++    if (finish_ability) {
++        napi_release_threadsafe_function(finish_ability, napi_tsfn_release);
++    }
+ }
+
+@@ -1135,4 +1157,5 @@
+
+     // Set up some threadsafe functions, for calling back into ArkTS from the main thread, regardless of what thread native code is operating from.
++    finish_ability = CreateNapiThreadsafeFunction(env, "SHIN_FinishAbility", FinishAbility);
+     syslocalechanged_threadsafefn = CreateNapiThreadsafeFunction(env, "SDL_SystemLocaleChanged", CallJSSystemLocaleChanged);
+     req_permissions_threadsafefn = CreateNapiThreadsafeFunction(env, "SDL_RequestOpenHarmonyPermission", CallJSRequestPermissions);
+--- a/main/openharmony/SDL_sysmain_runapp.c
++++ b/main/openharmony/SDL_sysmain_runapp.c
+@@ -40,6 +40,8 @@
+     OH_LOG_Print(LOG_APP, LOG_FATAL, LOG_DOMAIN, "SDL/STARTUP", "Calling SDL_main!");
+     const int rc = pMain(SDL_main_argc, SDL_main_argv);
+-    OH_LOG_Print(LOG_APP, LOG_FATAL, LOG_DOMAIN, "SDL/STARTUP", "SDL_main returned %{public}d! Now terminating the process...", rc);
+-    exit(rc);
++    // SHIN: the app manager treats exit(0) as an abnormal process death.
++    extern void SHIN_FinishAbility(void);
++    OH_LOG_Print(LOG_APP, LOG_INFO, LOG_DOMAIN, "SHINExit", "SDL_main returned %{public}d", rc);
++    SHIN_FinishAbility();
+     return NULL;
+ }

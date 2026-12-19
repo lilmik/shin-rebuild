@@ -2,8 +2,8 @@
   "app": {
     "bundleName": "dev.local.shinrebuild",
     "vendor": "libaichuan",
-    "versionCode": 337,
-    "versionName": "0.3.37",
+    "versionCode": 338,
+    "versionName": "0.3.38",
     "buildVersion": "1",
     "icon": "$media:shin",
     "label": "$string:app_name"

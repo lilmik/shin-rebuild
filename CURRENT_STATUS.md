@@ -1,6 +1,6 @@
 # 当前维护状态（2026-12-19）
 
-0.3.37 更新 macOS 与 HarmonyOS NEXT，其余平台沿用 0.3.36。下载与运行方式见 [README](README.md)。
+0.3.38 更新 HarmonyOS NEXT，macOS 沿用 0.3.37，其余平台沿用 0.3.36。下载与运行方式见 [README](README.md)。
 
 | 平台 | 发布格式 | 验证范围与限制 |
 | --- | --- | --- |
@@ -10,7 +10,7 @@
 | macOS | Universal ZIP | x86_64 和 arm64 双架构，临时签名，无 Apple 公证 |
 | Android | ARM64 APK | 沿用测试签名，触控操作需继续实机验证 |
 | 3DS | 3DSX / CIA | Azahar 短测与 RomFS 文件比对，实机未验证 |
-| HarmonyOS NEXT | ARM64 未签名 HAP | 本地签名后通过无线调试验证启动、音频初始化和 2232×1320 全屏菜单，尚未逐关测试 |
+| HarmonyOS NEXT | ARM64 未签名 HAP | 本地签名后通过无线调试验证启动、音频初始化、2232×1320 全屏菜单、退出和重启，尚未逐关测试 |
 
 ## Android 最近变更
 
