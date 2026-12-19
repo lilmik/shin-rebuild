@@ -1,6 +1,6 @@
-# 安卓与原生鸿蒙移植（Android 0.3.36）
+# 安卓与原生鸿蒙移植（Android 0.3.36 / HarmonyOS 0.3.37）
 
-本次发行提供 Android ARM64 测试签名 APK。鸿蒙原生工程仍待 SDK、签名和设备验证。
+Android 继续使用 0.3.36 测试签名 APK。鸿蒙 0.3.37 提供未签名 HAP，安装前需要自己的签名。
 
 Android 8.0 / API 26 以上、ARM64、OpenGL ES 3.0。横屏离线运行，APK 包含素材和音乐。签名不同的 APK 无法直接覆盖安装，请先备份进度。
 
@@ -22,10 +22,15 @@ Android 8.0 / API 26 以上、ARM64、OpenGL ES 3.0。横屏离线运行，APK �
 
 目录platforms/harmony；原生HAP路线，不能使用Android APK替代。基于SDL官方OpenHarmony工程，固定SDL3提交eec85ef0cb0a608378b7042d780343dc5a973e5d及sdl2-compat提交0cc83e9ad87e0f7881914862661da24c8c457eef。SDL3负责原生窗口、GLES、触摸及OHAudio；SDL2兼容层承接共用宿主和混音库。当前上游最低目标为HarmonyOS 5.0.4/API16，ARM64。
 
-先执行 `python tools/prepare_mobile.py --platform harmony --assets /path/to/runtime/assets`。用DevEco Studio打开platforms/harmony，安装对应SDK，登录本人华为开发者账号并配置自动调试签名，然后构建entry HAP。也可使用build.ps1传入-Hvigor对应工具路径。
+### 真机调试
 
-本机未安装HarmonyOS SDK和签名工具，因此鸿蒙工程尚未交叉编译、未产生HAP、未实机验证。当前保留SDL官方线程式main入口；上游推荐的逐帧回调式入口及切后台/重建窗口的真机行为，需要在SDK就绪后进一步验证，不能视为已完成鸿蒙发布。
+1. 在仓库根目录运行 `python3 tools/prepare_mobile.py --platform harmony --assets assets`。脚本下载固定版本依赖并准备 217 项资源。请使用 Python 3.9 或更高版本。
+2. 用 DevEco Studio 打开 `platforms/harmony`，安装 SDK 并同步依赖。在「项目结构 → 项目 → 签名配置」中为 default 启用自动签名，选择自己的开发者团队和调试设备。本地验证使用 DevEco Studio 26.0.1 和 SDK 26，兼容目标为 API 16。
+3. 连接 USB 或无线调试设备，使用 DevEco Studio 运行 entry 模块。工程采用 `dev.local.shinrebuild`。若包名冲突，请修改 AppScope/app.json5 并重新生成匹配的 Profile。
+4. 也可以在 DevEco 环境下从 `platforms/harmony` 运行 `hvigorw --mode module -p product=default -p module=entry@default -p buildMode=release assembleHap --no-daemon`。确认输出为 `entry/build/default/outputs/default/entry-default-signed.hap`，再通过 HDC 安装。公开附件中的 unsigned.hap 无法直接安装。
 
-## 本轮验证
+签名材料仅保存在本机。请勿提交 .sign、私钥、证书、调试 Profile、密码或个人存档。
 
-触控状态测试覆盖多指组合、滑动、两指共用按键及释放。Linux虚拟显示下通过GLES3着色器、移动资源缓存、触控覆盖层和菜单启动检查。Android完成ARM64交叉编译后仍需真机测试；鸿蒙只准备原生工程，SDK/调试签名是后续构建所需条件。Windows、Switch、Linux、macOS已发布包未替换。
+### 验证范围
+
+HarmonyOS 7.0 ARM64 真机已验证启动、音频初始化、资源加载和横屏菜单。系统栏隐藏后可绘制区域从 2232×1236 增至 2232×1320，画布会随之更新。完整关卡、切换后台和其他机型仍待验证。

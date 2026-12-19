@@ -77,7 +77,14 @@ public:
  void stop_music(){track_=0;Mix_HaltMusic();release_music(music_);release_music(prepared_music_);prepared_track_=0;}
 
 };
-static void startup_log(const char*phase,const char*detail="")noexcept{try{std::ofstream out(save_root/"startup.log",std::ios::app);out<<phase<<" "<<detail<<"\n";}catch(...){}}
+#ifdef SHIN_HARMONY
+#include <hilog/log.h>
+#endif
+static void startup_log(const char*phase,const char*detail="")noexcept{
+#ifdef SHIN_HARMONY
+ OH_LOG_Print(LOG_APP,LOG_INFO,0,"SHINStartup","%{public}s %{public}s",phase,detail);
+#endif
+ try{std::ofstream out(save_root/"startup.log",std::ios::app);out<<phase<<" "<<detail<<"\n";}catch(...){}}
 #if defined(__ANDROID__)
 extern "C" __attribute__((visibility("default"))) int SDL_main(int argc,char**argv){
 #elif defined(SHIN_HARMONY)
@@ -93,10 +100,10 @@ int main(int argc,char**argv){
 #ifdef SHIN_MOBILE
  data_root=save_root/"assets";shin::install_mobile_assets(data_root);
 #endif
- for(int i=1;i<argc;++i){std::string arg=argv[i];if(arg=="--help"){std::cout<<"SHIN 0.3.36: --assets PATH --windowed --fresh-start --stage 1..7 --boss-stage 1..7 --scene menu --frames N --verify-assets\n";return 0;}else if(arg=="--assets"&&i+1<argc){data_root=fs::absolute(argv[++i]);if(data_root.extension()==".RES"||data_root.extension()==".res")data_root=data_root.parent_path();}else if(arg=="--windowed")windowed=true;else if(arg=="--fresh-start")fresh=true;else if(arg=="--verify-assets")verify=true;else if(arg=="--stage"&&i+1<argc)initial_stage=std::stoi(argv[++i])-1;else if(arg=="--boss-stage"&&i+1<argc)boss_stage=std::stoi(argv[++i])-1;else if(arg=="--scene"&&i+1<argc)initial_scene=argv[++i];else if(arg=="--frames"&&i+1<argc)limit=std::stoi(argv[++i]);else throw std::runtime_error("Unknown argument: "+arg);}if(initial_stage < -1||initial_stage>6||boss_stage < -1||boss_stage>6)throw std::runtime_error("stage must be 1..7");if(initial_stage>=0||boss_stage>=0)fresh=true;if(verify){shin::AssetStore test((data_root/"RESOURCE.RES").string());test.preload_all_images();std::cout<<"Asset decoding OK\n";return 0;}}catch(const std::exception&e){std::cerr<<e.what()<<"\n";return 1;}
+ for(int i=1;i<argc;++i){std::string arg=argv[i];if(arg=="--help"){std::cout<<"SHIN 0.3.37: --assets PATH --windowed --fresh-start --stage 1..7 --boss-stage 1..7 --scene menu --frames N --verify-assets\n";return 0;}else if(arg=="--assets"&&i+1<argc){data_root=fs::absolute(argv[++i]);if(data_root.extension()==".RES"||data_root.extension()==".res")data_root=data_root.parent_path();}else if(arg=="--windowed")windowed=true;else if(arg=="--fresh-start")fresh=true;else if(arg=="--verify-assets")verify=true;else if(arg=="--stage"&&i+1<argc)initial_stage=std::stoi(argv[++i])-1;else if(arg=="--boss-stage"&&i+1<argc)boss_stage=std::stoi(argv[++i])-1;else if(arg=="--scene"&&i+1<argc)initial_scene=argv[++i];else if(arg=="--frames"&&i+1<argc)limit=std::stoi(argv[++i]);else throw std::runtime_error("Unknown argument: "+arg);}if(initial_stage < -1||initial_stage>6||boss_stage < -1||boss_stage>6)throw std::runtime_error("stage must be 1..7");if(initial_stage>=0||boss_stage>=0)fresh=true;if(verify){shin::AssetStore test((data_root/"RESOURCE.RES").string());test.preload_all_images();std::cout<<"Asset decoding OK\n";return 0;}}catch(const std::exception&e){startup_log("init_error",e.what());std::cerr<<e.what()<<"\n";return 1;}
 
  SDL_Window*w=nullptr;SDL_Renderer*r=nullptr;SDL_GLContext gpu_context=nullptr;
- startup_log("=== SHIN 0.3.36 startup ===");
+ startup_log("=== SHIN 0.3.37 startup ===");
  try{
  SDL_SetHint(SDL_HINT_VIDEO_HIGHDPI_DISABLED,"0");if(SDL_Init(SDL_INIT_VIDEO|SDL_INIT_AUDIO|SDL_INIT_GAMECONTROLLER)!=0)throw std::runtime_error(SDL_GetError());
  startup_log("sdl_ready");Mix_Init(0);if(Mix_OpenAudio(48000,AUDIO_S16SYS,2,2048)!=0)throw std::runtime_error(Mix_GetError());Mix_AllocateChannels(32);Mix_VolumeMusic(96);startup_log("audio_ready");
@@ -119,6 +126,14 @@ SDL_GL_CONTEXT_PROFILE_ES
 SDL_GL_CONTEXT_PROFILE_CORE
 #endif
 );SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER,1);
+#ifdef SHIN_HARMONY
+ SDL_SetHint("SDL_OPENGL_FORCE_SRGB_FRAMEBUFFER","skip");
+ SDL_GL_SetAttribute(SDL_GL_RED_SIZE,8);
+ SDL_GL_SetAttribute(SDL_GL_GREEN_SIZE,8);
+ SDL_GL_SetAttribute(SDL_GL_BLUE_SIZE,8);
+ SDL_GL_SetAttribute(SDL_GL_ALPHA_SIZE,8);
+ SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE,0);
+#endif
  w=SDL_CreateWindow("蜡笔小新1-重构版",0,0,display_width,display_height,SDL_WINDOW_SHOWN|SDL_WINDOW_OPENGL|SDL_WINDOW_ALLOW_HIGHDPI|SDL_WINDOW_RESIZABLE|(windowed?0:SDL_WINDOW_FULLSCREEN_DESKTOP));if(!w)throw std::runtime_error(SDL_GetError());gpu_context=SDL_GL_CreateContext(w);if(!gpu_context)throw std::runtime_error(SDL_GetError());if(SDL_GL_MakeCurrent(w,gpu_context)!=0)throw std::runtime_error(SDL_GetError());bool vsync=SDL_GL_SetSwapInterval(1)==0&&SDL_GL_GetSwapInterval()==1;startup_log("vsync",vsync?"1":"0");SDL_GL_GetDrawableSize(w,&display_width,&display_height);
  auto gpu=std::make_unique<shin::GpuPresenter>([](const char*name){return SDL_GL_GetProcAddress(name);});startup_log("gpu_renderer",gpu->renderer().c_str());
  shin::load_game_rules((save_root/"gameplay.ini"));
@@ -174,6 +189,27 @@ if(event.type==SDL_QUIT)quit=true;if(event.type==SDL_KEYDOWN&&!event.key.repeat)
  const bool gameplay=!starting&&!main_menu&&!selecting&&!option_menu&&!settings&&!intro&&level&&!level->paused()&&!level->game_over();
  auto elapsed_ns=std::int64_t(double(SDL_GetPerformanceCounter()-clock_start)*1000000000.0/SDL_GetPerformanceFrequency());
  unsigned updates=update_clock.due(elapsed_ns,gameplay&&speed.speed_value!=16?std::int64_t(std::clamp(speed.speed_value,1,209))*1000000:shin::UpdateClock::display_ns);
+#ifdef SHIN_HARMONY
+ // Harmony hides the system bars asynchronously. Rebuild only on a tick
+ // that redraws the game, never while the previous frame is being reused.
+ if(updates){
+  int width=0,height=0;
+  SDL_GL_GetDrawableSize(w,&width,&height);
+  if(width<=0||height<=0){SDL_Delay(16);continue;}
+  if(width!=display_width||height!=display_height){
+   OH_LOG_Print(LOG_APP,LOG_INFO,0,"SHINViewport","%{public}dx%{public}d -> %{public}dx%{public}d",
+                display_width,display_height,width,height);
+   display_width=width;
+   display_height=height;
+   view=shin::ViewportLayout::for_client(width,height);
+   frame=shin::IndexedSurface(view.logical_width,view.logical_height);
+   frame.origin_x=view.origin_x;
+   frame.origin_y=view.origin_y;
+   rgba.resize(frame.pixels.size());
+   if(dedication)dedication_frame=shin::IndexedSurface(width,height);
+  }
+ }
+#endif
  for(unsigned update=0;update<updates&&!quit;++update){
  if(starting&&dedication&&dedication->render(SDL_GetTicks(),dedication_frame)){dedication_active=true;}
  else if(starting){dedication_active=false;dedication.reset();dedication_frame=shin::IndexedSurface{};static unsigned warmup=0;if(warmup==0)startup_log("splash_first_frame");shin::preload_bootstrap(assets,warmup++);auto f=splash.update();if(f.palette_phase>=0)palette=assets.palette(f.palette_phase?"rw.pal":"ss.pal");if(f.transition){starting=false;startup_log("splash_complete");back_menu();draw(menu.update(SDL_GetTicks(),{}).draws);}else frame.blit(assets.image(f.image_phase?"rw.app":"ss.app"),0,0,false);}

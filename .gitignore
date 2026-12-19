@@ -30,3 +30,9 @@ title.keys
 *.jks
 *.keystore
 __pycache__/
+
+/platforms/harmony/oh_modules/
+/platforms/harmony/entry/oh_modules/
+/platforms/harmony/.sign/
+/platforms/harmony/.clangd
+/platforms/harmony/.clang-tidy

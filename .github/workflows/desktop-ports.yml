@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
     inputs:
       upload_release:
-        description: Upload verified builds to the existing v0.3.36 draft
+        description: Upload verified builds to the existing v0.3.37 draft
         type: boolean
         default: false
   push:
@@ -31,7 +31,7 @@ jobs:
         run: |
           bash platforms/desktop/build_macos.sh
           mkdir -p dist
-          ditto -c -k --sequesterRsrc --keepParent build/macos-universal/platforms/desktop/SHIN.app dist/SHIN_macOS_0.3.36_Universal.zip
+          ditto -c -k --sequesterRsrc --keepParent build/macos-universal/platforms/desktop/SHIN.app dist/SHIN_macOS_0.3.37_Universal.zip
       - name: Record file digest
         run: |
           cd dist
@@ -61,5 +61,5 @@ jobs:
         run: |
           set -euo pipefail
           sha256sum -c *.sha256
-          test "$(gh release view v0.3.36 --json isDraft --jq .isDraft)" = true
-          gh release upload v0.3.36 SHIN_Linux_0.3.36-*.AppImage SHIN_macOS_0.3.36_Universal.zip
+          test "$(gh release view v0.3.37 --json isDraft --jq .isDraft)" = true
+          gh release upload v0.3.37 SHIN_Linux_0.3.37-*.AppImage SHIN_macOS_0.3.37_Universal.zip

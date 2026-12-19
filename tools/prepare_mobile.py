@@ -9,16 +9,27 @@ def download(url,directory,archive):
  if (target/'CMakeLists.txt').exists():return
  file=deps/archive
  urllib.request.urlretrieve(url,file)
+ # Only extract regular files and directories under this dependency's root.
+ def check(name):
+  path=Path(name)
+  if (path.is_absolute() or '..' in path.parts or not path.parts or
+      path.parts[0]!=directory or not (deps/path).resolve().is_relative_to(deps.resolve()/directory)):
+   raise ValueError('Invalid dependency archive')
  if archive.endswith('.zip'):
   with zipfile.ZipFile(file) as z:
-   for n in z.namelist():
-    if not (deps/n).resolve().is_relative_to(deps.resolve()):raise ValueError('Invalid dependency archive')
+   for n in z.namelist():check(n)
    z.extractall(deps)
  else:
   with tarfile.open(file) as t:
+   members=[]
    for m in t.getmembers():
-    if m.issym() or m.islnk() or not (deps/m.name).resolve().is_relative_to(deps.resolve()):raise ValueError('Invalid dependency archive')
-   t.extractall(deps)
+    check(m.name)
+    # Upstream includes optional Android Ant and macOS framework symlinks.
+    # Never create links or special files in the build tree.
+    if m.issym():continue
+    if not (m.isfile() or m.isdir()):raise ValueError('Invalid dependency archive')
+    members.append(m)
+   t.extractall(deps,members=members)
 download('https://github.com/libsdl-org/SDL/releases/download/release-2.30.11/SDL2-2.30.11.tar.gz','SDL2-2.30.11','SDL2-2.30.11.tar.gz')
 download('https://github.com/libsdl-org/SDL_mixer/releases/download/release-2.8.1/SDL2_mixer-2.8.1.tar.gz','SDL2_mixer-2.8.1','SDL2_mixer-2.8.1.tar.gz')
 if args.platform=='harmony':

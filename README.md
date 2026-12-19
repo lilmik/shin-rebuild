@@ -1,21 +1,22 @@
-[下载 0.3.36](https://github.com/lilmik/shin-rebuild/releases/tag/v0.3.36) · [各平台状态](CURRENT_STATUS.md) · [更新日志](CHANGELOG.md)
+[下载 0.3.37](https://github.com/lilmik/shin-rebuild/releases/tag/v0.3.37) · [各平台状态](CURRENT_STATUS.md) · [更新日志](CHANGELOG.md)
 
 # SHIN Rebuild · 蜡笔小新初代重建
 
 ![蜡笔小新温馨客厅时光：项目作者创作的展示图](docs/images/living-room.png)
 
-使用 C++17 重建蜡笔小新初代横版闯关游戏。项目支持 Windows、macOS、Linux、Android、Nintendo Switch 和 Nintendo 3DS。
+使用 C++17 重建蜡笔小新初代横版闯关游戏。项目支持 Windows、macOS、Linux、Android、HarmonyOS NEXT、Nintendo Switch 和 Nintendo 3DS。
 
 项目借助 AI 辅助开发，目前已完成可体验的初步重建，包含七关流程、小游戏、存档与宽屏支持。部分敌人行为、Boss 战和剧情演出仍需继续对照原版，尚不代表逐帧还原完成。
 
 ## 当前版本
 
-**0.3.36** 统一六个平台的版本号。请从 [GitHub Releases](https://github.com/lilmik/shin-rebuild/releases) 选择对应设备的安装包。
+**0.3.37** 提供 macOS 通用版和 HarmonyOS NEXT 原生 ARM64 开发包。Windows、Linux、Android、Switch 和 3DS 请下载 [0.3.36](https://github.com/lilmik/shin-rebuild/releases/tag/v0.3.36)。
 
 | 平台 | 文件与运行方式 |
 | --- | --- |
 | Windows x64 | 解压 ZIP 后运行 SHIN.exe，保留同目录的 assets 和调试入口 |
 | macOS 11+ | 解压 Universal ZIP，适用于 Apple Silicon 和 Intel。应用为临时签名，未经 Apple 公证 |
+| HarmonyOS NEXT 5.0.4+ | ARM64 HAP 未签名，需自行配置调试签名后安装。见[真机调试说明](platforms/MOBILE_README.md) |
 | Linux x86_64 / ARM64 | 用 `uname -m` 区分 x86_64 和 aarch64，给对应 AppImage 增加执行权限后运行 |
 | Android ARM64 | APK 采用项目现有测试签名。已安装其他签名的版本时请先备份存档 |
 | Switch | NRO 用于自制应用启动器，NSP 用于支持安装自制应用的环境 |

@@ -32,4 +32,9 @@ set(SDL2MIXER_INSTALL OFF CACHE BOOL "" FORCE)
 add_subdirectory("${SHIN_ROOT}/build/portable-deps/SDL2_mixer-2.8.1" mixer)
 add_library(main SHARED "${SHIN_ROOT}/platforms/desktop/main.cpp" entry.cpp)
 target_compile_definitions(main PRIVATE SHIN_MOBILE SHIN_GLES SHIN_HARMONY)
-target_link_libraries(main PRIVATE shin_game SDL2::SDL2 SDL2_mixer::SDL2_mixer-static SDL3::SDL3)
+target_link_libraries(main PRIVATE shin_game SDL2::SDL2 SDL2_mixer::SDL2_mixer-static)
+# SDL2 and SDL3 export incompatible functions with identical names.
+# The entry point needs SDL3 headers only. ArkTS loads SDL3 separately.
+target_include_directories(main PRIVATE $<TARGET_PROPERTY:SDL3::SDL3,INTERFACE_INCLUDE_DIRECTORIES>)
+add_dependencies(main SDL3::SDL3)
+target_link_libraries(main PRIVATE libhilog_ndk.z.so)

@@ -1,6 +1,6 @@
-# 当前维护状态（2026-12-15）
+# 当前维护状态（2026-12-19）
 
-版本 0.3.36 覆盖六个平台。下载与运行方式见 [README](README.md)。
+0.3.37 更新 macOS 与 HarmonyOS NEXT，其余平台沿用 0.3.36。下载与运行方式见 [README](README.md)。
 
 | 平台 | 发布格式 | 验证范围与限制 |
 | --- | --- | --- |
@@ -10,7 +10,7 @@
 | macOS | Universal ZIP | x86_64 和 arm64 双架构，临时签名，无 Apple 公证 |
 | Android | ARM64 APK | 沿用测试签名，触控操作需继续实机验证 |
 | 3DS | 3DSX / CIA | Azahar 短测与 RomFS 文件比对，实机未验证 |
-| HarmonyOS NEXT | 工程准备 | 未纳入本次发布 |
+| HarmonyOS NEXT | ARM64 未签名 HAP | 本地签名后通过无线调试验证启动、音频初始化和 2232×1320 全屏菜单，尚未逐关测试 |
 
 ## Android 最近变更
 
@@ -23,7 +23,7 @@ ENTER 对应原有武器选择操作；SPACE 对应 Windows 空格。移动端�
 
 ## 源码与构建入口
 
-- 桌面：platforms/desktop/README.md、build_macos.sh；GitHub Actions 的 desktop-ports.yml 仅构建无原版素材产物。
+- 桌面：platforms/desktop/README.md、build_macos.sh；GitHub Actions 的 desktop-ports.yml 构建包含运行素材的桌面包。
 - 移动端：platforms/MOBILE_README.md、platforms/android/build.ps1、platforms/harmony/build.ps1。
 - tools/prepare_mobile.py：从本地运行素材目录生成移动资源清单与缓存输入；生成内容不上传仓库。
 - tools/：保留素材查看、音频检查、打包及源码维护工具；tests/ 保留回归和快速验证源代码。

@@ -2,7 +2,7 @@
 #include "../src/graphics/indexed_surface.hpp"
 #include <stdexcept>
 int main(){
- for(auto size:{std::pair<int,int>{640,480},{1280,720},{1920,1080},{2560,1080},{720,1280}}){
+ for(auto size:{std::pair<int,int>{640,480},{1280,720},{1920,1080},{2560,1080},{720,1280},{2232,1236},{2232,1320}}){
   auto v=shin::ViewportLayout::for_client(size.first,size.second);
   if(v.logical_width<640||v.logical_height<480)throw std::runtime_error("cropped base viewport");
   double sx=double(size.first)/v.logical_width,sy=double(size.second)/v.logical_height;

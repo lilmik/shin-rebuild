@@ -2,6 +2,13 @@
 
 本日志记录重建版的实现变化。各平台验证范围见 [当前状态](CURRENT_STATUS.md)。
 
+## 0.3.37 — 2026-12-19
+
+- 新增 HarmonyOS NEXT ARM64 未签名 HAP。真机调试包名为 `dev.local.shinrebuild`，请自行签名。
+- 修复鸿蒙 SDL2 与 SDL3 同名函数冲突、EGL 窗口创建失败和系统栏隐藏后画面上下留黑的问题。游戏画布随窗口尺寸重新计算。
+- macOS Universal 改为分别校验 Intel 和 Apple Silicon 架构，兼容 Xcode 27.3。
+- 修正移动依赖准备脚本对上游符号链接的处理。其他平台下载仍见 0.3.36。
+
 ## 0.3.36 — 2026-12-15
 
 - Windows、macOS、Linux、Android、Switch 和 3DS 统一版本。新增 Linux ARM64 AppImage，保留 x86_64 和 macOS Universal。
