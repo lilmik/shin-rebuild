@@ -166,6 +166,7 @@ display_height);shin::IndexedSurface frame(view.logical_width,view.logical_heigh
 #ifdef SHIN_MOBILE
  if(event.type==SDL_FINGERDOWN||event.type==SDL_FINGERMOTION||event.type==SDL_FINGERUP)touch.finger(event.tfinger.fingerId,event.tfinger.x,event.tfinger.y,event.type!=SDL_FINGERUP);
  if(event.type==SDL_APP_WILLENTERBACKGROUND){background=true;touch.clear();input.message(0x1c,0);Mix_Pause(-1);Mix_PauseMusic();}
+ // 恢复前台时重置计时基准，避免把后台停留时间算成需要补跑的游戏帧。
  if(event.type==SDL_APP_DIDENTERFOREGROUND){background=false;touch.clear();update_clock.reset();Mix_Resume(-1);Mix_ResumeMusic();}
  if(event.type==SDL_WINDOWEVENT&&event.window.event==SDL_WINDOWEVENT_FOCUS_LOST)touch.clear();
 #endif
@@ -195,6 +196,7 @@ if(event.type==SDL_QUIT)quit=true;if(event.type==SDL_KEYDOWN&&!event.key.repeat)
 #ifdef SHIN_HARMONY
  // Harmony hides the system bars asynchronously. Rebuild only on a tick
  // that redraws the game, never while the previous frame is being reused.
+ // 系统栏收起后可绘制区域才达到全屏。没有逻辑更新时要保留上一帧，避免显示空画布。
  if(updates){
   int width=0,height=0;
   SDL_GL_GetDrawableSize(w,&width,&height);
@@ -236,6 +238,8 @@ if(event.type==SDL_QUIT)quit=true;if(event.type==SDL_KEYDOWN&&!event.key.repeat)
  if(dedication_active)gpu->draw(dedication_frame.border_rgb.data(),dedication_frame.width,dedication_frame.height,game_w,output_h,0,notice,game_x);
  else {for(size_t i=0;i<rgba.size();++i)rgba[i]=frame.border_rgb.empty()?0xff000000u|palette[frame.pixels[i]]:frame.border_rgb[i]?frame.border_rgb[i]:0xff000000u|palette[frame.pixels[i]];gpu->draw(rgba.data(),frame.width,frame.height,game_w,output_h,display_filter,notice,game_x);}
 #ifdef SHIN_MOBILE
+ // 虚拟按键使用独立的 960 像素宽贴图，高度按屏幕比例换算。
+ // 按键状态和贴图尺寸都没变时，直接复用已上传的纹理。
  auto mask=touch.state_mask();bool touch_changed=mask!=last_touch_mask;int touch_h=std::max(1,int(960LL*output_h/std::max(1,output_w)));if(touch_changed||touch_pixels.size()!=size_t(960)*touch_h){touch_changed=true;touch_pixels=touch.pixels(960,touch_h);last_touch_mask=mask;}gpu->overlay(touch_pixels.data(),960,touch_h,output_w,output_h,touch_changed);
 #endif
  SDL_GL_SwapWindow(w);++tick;if(limit>0&&tick>=unsigned(limit))quit=true;

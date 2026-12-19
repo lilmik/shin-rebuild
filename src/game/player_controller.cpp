@@ -124,6 +124,7 @@ void update_player(PlayerPayload& p,PlayerContext& ctx){
   if (ctx.camera_y() + 0x230 < p.at(0xc)) {
     p.at(0xc) = ctx.camera_y() + 0x26c;
   }
+  // 分派角色状态前保存本帧的起始坐标。此时已完成上方对越界纵坐标的修正。
   p.at(0x4c) = p.at(8);
   p.at(0x50) = p.at(0xc);
   switch(p.at(0x5c)) {
@@ -134,6 +135,7 @@ void update_player(PlayerPayload& p,PlayerContext& ctx){
     if ((ctx.global(0x0046d4b8) != 0) || (ctx.global(0x0046d4bc) != 0)) {
       invoke(0x0040d760,p,ctx,{0});
     }
+    // 0x94 记录向上键是否已触发跳跃。松键才清零，避免按住不放时重复施加起跳速度。
     if (ctx.global(0x0046d4b0) == 0) {
       p.at(0x94) = 0;
     }

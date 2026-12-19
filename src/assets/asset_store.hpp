@@ -114,11 +114,13 @@ public:
  }
  void preload_images(std::initializer_list<const char*> names){for(auto name:names)image(name);}
  // Only after destroying the scene and its queued draws, which borrow images.
+ // 场景和待绘制队列会借用缓存中的图像，必须先销毁这些引用的持有者，再清空缓存。
  void release_images(){images_.clear();}
  // Use the same decoder and repairs as on-demand access; cached surfaces
  // remain owned by this store for its entire lifetime.
  void preload_all_images(){
   for(const auto&entry:entries_)if(entry.first.size()>=4&&entry.first.compare(entry.first.size()-4,4,".app")==0)image(entry.first);
+  // 选关界面的修补图由 image() 单独处理，不能只依赖遍历资源包目录来预加载。
   image("selector_fixed_tapes.app");
  }
  std::array<std::uint32_t,256> palette(const std::string& name)const{

@@ -6,15 +6,18 @@ void initialize_projectile(Projectile&p,ProjectileKind k,int x,int y,int vx,int 
  p.kind=k;p.owner_state=1;p.at(4)=x;p.at(8)=y;p.at(12)=w;p.at(16)=h;
  p.at(0x14)=2;p.at(0x18)=2;p.at(0x1c)=12;p.at(0x20)=12;
  p.at(0x2c)=0;p.at(0x30)=0;p.at(0x3c)=vx;p.at(0x40)=-10;
+ // 两次注册返回的句柄分别保存在 0x24 和 0x28，销毁时要按各自的接口注销。
  p.at(0x24)=ctx.register_collision(0x434b40,k==ProjectileKind::ball?0x42d810:0x42fe30,p);
  p.at(0x28)=ctx.register_collision(0x431050,k==ProjectileKind::ball?0x42e130:0x430a50,p);
  p.at(0x34)=x;p.at(0x38)=y;p.at(0x44)=0;
 }
 void update_projectile(Projectile&p,ProjectileContext&ctx){
+ // 以原始 640 像素视口的中心为基准。横向距离超过 960 像素时暂停更新，镜头移回后仍可继续。
  unsigned d=unsigned(p.at(4))-unsigned(ctx.camera_x())-320u;
  unsigned sign=(d>>31)?0xffffffffu:0u;
  // Preserve original signed abs arithmetic, including INT_MIN behavior.
  if(bits((d^sign)-sign)>=961)return; // Original freezes out-of-range; DOES NOT delete.
+ // 先记录移动前的世界坐标并换算屏幕坐标，再更新速度和位置。跳过绘制时仍要推进运动。
  p.at(0x34)=p.at(4);p.at(0x38)=p.at(8);
  p.at(0x2c)=bits(unsigned(p.at(4))-unsigned(ctx.camera_x()));p.at(0x30)=bits(unsigned(p.at(8))-unsigned(ctx.camera_y()));
  if(ctx.present())ctx.render(p);

@@ -28,6 +28,7 @@ struct InputState {
         default:return 0;
         }
     }
+    // 原程序地址只用作按键编号。活动状态单独保存，其余有效地址每隔 4 字节对应一个数组元素。
     std::uint32_t read(std::uint32_t original_address) const {
         if(original_address==0x46d594u)return active;
         if(original_address<0x46d4b0u || original_address>0x46d4f0u || original_address%4)return 0;

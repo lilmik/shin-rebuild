@@ -12,6 +12,7 @@ public:
  bool owns(const Music*music)const{for(const auto&entry:tracks_)if(entry.second.get()==music)return true;return false;}
  Music*retain(unsigned track,std::unique_ptr<Music,Deleter>music){
   if(track!=2&&track!=3)throw std::invalid_argument("Only interface tracks 2 and 3 may be pinned");
+  // 同一曲目重复加入时保留原对象，避免正在播放的音乐指针因替换而失效。
   auto result=tracks_.emplace(track,std::move(music));return result.first->second.get();
  }
 };

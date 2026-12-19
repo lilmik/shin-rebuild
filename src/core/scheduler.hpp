@@ -26,6 +26,7 @@ private:
  std::vector<std::unique_ptr<Node>> storage_;
  bool ticking_=false;
 public:
+ // 默认调度顺序中，第 7 组先于第 6 组执行，遍历时不能直接按组号递增。
  Scheduler(){for(std::size_t i=0;i<group_count;++i){order_[i]=int(i);enabled_[i]=1;heads_[i].state=0;}order_[6]=7;order_[7]=6;}
  Scheduler(const Scheduler&)=delete; Scheduler& operator=(const Scheduler&)=delete;
  void set_order(const std::array<int,group_count>& order){for(auto x:order)if(x<0||x>=int(group_count))throw std::out_of_range("group order");order_=order;}
@@ -42,8 +43,10 @@ public:
   if(ticking_)throw std::logic_error("recursive scheduler tick");
   ticking_=true;
   try {
+   // 先完成所有组的更新，再统一处理节点状态。新建节点即使排在当前节点之后，本轮也不会执行。
    for(auto g:order_)if(enabled_[g]==1)for(Node* n=heads_[g].next;n;n=n->next)if(n->state==0&&n->update)n->update(*n);
    // Cleanup runs for disabled groups too. State 1 becomes runnable only AFTER updates.
+   // 禁用组只跳过更新。清理仍会激活新节点（1 → 0），并摘除标记为 2 的节点。
    for(auto g:order_)for(Node* n=heads_[g].next;n;n=n->next){if(n->state==1)n->state=0;else if(n->state==2)remove(*n);}
   }catch(...){ticking_=false;throw;}
   ticking_=false;

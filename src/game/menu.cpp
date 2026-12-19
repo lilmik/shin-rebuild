@@ -15,10 +15,13 @@ MenuFrame MainMenu::update(std::uint32_t now,MenuInput in){
  out.draws.push_back({chars[sequence[set][frame_]],50,character_y_,true});
  out.draws.push_back({"tt0002.app",50,title_y_,true});
  static const char* items[3][2]={{"menu_g0.app","menu_g1.app"},{"option2.app","option1.app"},{"menu_e0.app","menu_e1.app"}};
+ // 选项菜单的两张贴图都向左偏移 2 像素，只有未选中的贴图还要上移 4 像素。
  for(int i=0;i<3;++i){bool active=selected_==i;int x=items_x_-(i==1?2:0);int y=180+i*40-(i==1&&!active?4:0);out.draws.push_back({items[i][active],x,y,true});}
  character_y_+=(160-character_y_)/2;title_y_+=(20-title_y_)/2;items_x_+=(460-items_x_)/2;
+ // 方向键在按下时移动一次，松开后才允许再次移动，避免长按时每帧切换选项。
  if(!in.up)up_=false;else if(!up_){if(selected_>0)--selected_;up_=true;}
  if(!in.down)down_=false;else if(!down_){if(selected_<2)++selected_;down_=true;}
+ // 确认键在松开时才生效，执行的是松开那一刻选中的菜单项。
  if(in.enter)enter_=true;
  else if(enter_){enter_=false;out.audio.push_back("stop_cdaudio");out.action=selected_==0?MenuAction::start_game:selected_==1?MenuAction::options:MenuAction::quit;return out;}
  if(++frame_ticks_==12){frame_ticks_=0;if(++frame_==(set==0?3:2))frame_=0;}

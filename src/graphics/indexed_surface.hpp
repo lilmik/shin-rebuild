@@ -47,6 +47,7 @@ struct IndexedSurface {
 #endif
   // Preserve native UI art at one scale; extend its background outside the
   // original design rectangle using the same unscaled resource tiles.
+  // 把整张 640×480 背景绘制到原点时，先补齐扩展区域。中央留给后续常规绘制，避免拉伸菜单图案。
   if(!clip_core&&(origin_x||origin_y)&&x==0&&y==0&&sx==0&&sy==0&&w<0&&h<0&&source.width==640&&source.height==480){
    for(int yy=0;yy<height;++yy)for(int xx=0;xx<width;++xx){if(xx>=origin_x&&xx<origin_x+640&&yy>=origin_y&&yy<origin_y+480)continue;
     int u=xx-origin_x,v=yy-origin_y;u=u<0?(u%32+32)%32:u>=640?608+(u-640)%32:u;v=v<0?(v%32+32)%32:v>=480?448+(v-480)%32:v;if(source.repeat_x>0){int raw=xx-origin_x;u=(raw%source.repeat_x+source.repeat_x)%source.repeat_x;}if(source.repeat_y>0){int raw=yy-origin_y;v=(raw%source.repeat_y+source.repeat_y)%source.repeat_y;}auto c=(source.wallpaper.empty()?source.pixels:source.wallpaper)[std::size_t(v)*640+u];if(!keyed||c!=254)pixels[std::size_t(yy)*width+xx]=c;
@@ -57,6 +58,7 @@ struct IndexedSurface {
   // Clipping retains source offsets; no stretching or interpolation.
   int left=std::max(0,-x),top=std::max(0,-y);
   int right=std::min(w,width-x),bottom=std::min(h,height-y);
+  // 绘制坐标已加上画布偏移，裁剪原始游戏区域时也要使用同一个偏移。
   if(clip_core){left=std::max(left,origin_x-x);top=std::max(top,origin_y-y);right=std::min(right,origin_x+640-x);bottom=std::min(bottom,origin_y+480-y); }
   if(!source.color_pixels.empty()&&border_rgb.empty())border_rgb.assign(pixels.size(),0);
 #ifdef SHIN_HANDHELD

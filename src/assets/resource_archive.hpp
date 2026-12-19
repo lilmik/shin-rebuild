@@ -19,6 +19,7 @@ class ResourceArchive {
  mutable std::ifstream stream_;
  std::vector<unsigned char> bytes_;
 #else
+ // 缓存只持有弱引用。多个读取器可以共享同一份数据，最后一个读取器释放后缓存不会继续占用整包内存。
  struct Cached{std::weak_ptr<const std::vector<unsigned char>> data;std::uintmax_t size=0;std::filesystem::file_time_type time{};};
  static std::shared_ptr<const std::vector<unsigned char>> acquire(const std::string&path){
   static std::mutex mutex;static std::map<std::string,Cached> cache;std::lock_guard<std::mutex> lock(mutex);
@@ -54,9 +55,11 @@ public:
   auto count=u32(0);if(count>(bytes_.size()-4)/28)throw std::runtime_error("invalid entry count");
   const auto length=bytes_.size();
 #endif
+  // 目录从 4 字节的条目数之后开始。每项依次是 20 字节文件名、4 字节偏移和 4 字节长度。
   for(std::uint32_t i=0;i<count;++i){std::size_t p=4+std::size_t(i)*28;
    std::size_t n=0;while(n<20 && bytes_[p+n])++n;
    ResourceEntry e{std::string(reinterpret_cast<const char*>(bytes_.data()+p),n),u32(p+20),u32(p+24)};
+   // 先验证起点，再用剩余长度判断资源能否放下，避免直接计算偏移与长度之和时溢出。
    if(e.offset>length || e.size>length-e.offset)throw std::runtime_error("invalid resource range");
    entries_.push_back(e);
   }
@@ -90,6 +93,7 @@ inline AppImage decode_app(const std::vector<unsigned char>& data) {
  std::uint64_t expected=std::uint64_t(w)*h;
  if(expected>268435456)throw std::runtime_error("APP exceeds pixel budget");
  AppImage image{w,h,{}};image.indices.reserve(static_cast<std::size_t>(expected));
+ // APP 图像按两字节一组解码。首字节是调色板索引，次字节是该索引连续出现的次数。
  for(std::size_t p=12;p<data.size();p+=2){
   if(data[p+1]>expected-image.indices.size())throw std::runtime_error("APP run exceeds dimensions");
   image.indices.insert(image.indices.end(),data[p+1],data[p]);

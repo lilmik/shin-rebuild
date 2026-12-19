@@ -18,9 +18,12 @@ public:
  {.89f,.10f,.09f,.13f,13,"ENTER"},{.02f,.04f,.09f,.13f,27,"ESC"},
  {.02f,.20f,.09f,.13f,121,"DISPLAY"}};}
  void context(bool menu){menu_=menu;}
+ // 按触点编号保存当前位置。移开一根手指时，落在同一按键上的其他手指仍然有效。
  void finger(int64_t id,float x,float y,bool down){if(down)fingers_[id]={x,y};else fingers_.erase(id);}
  void clear(){fingers_.clear();}
+ // 按钮包含左边和上边，排除右边和下边，避免共用边界的按键同时命中。
  bool held(unsigned key)const{for(auto&b:buttons())if(b.key==key)for(auto&f:fingers_)if(f.second.x>=b.x&&f.second.x<b.x+b.w&&f.second.y>=b.y&&f.second.y<b.y+b.h)return true;return false;}
+ // 低位按按钮排列顺序编码，与虚拟键码无关。第 29 位单独记录菜单状态。
  uint32_t state_mask()const{uint32_t mask=(menu_?1u<<29:0);unsigned i=0;for(auto&b:buttons()){if(held(b.key))mask|=uint32_t(1)<<i;++i;}return mask;}
  std::vector<uint32_t> pixels(int w=960,int h=540)const{
   std::vector<uint32_t>out(size_t(w)*h,0);
