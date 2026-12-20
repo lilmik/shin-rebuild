@@ -1,9 +1,10 @@
-# 当前维护状态（2026-12-19）
+# 当前维护状态（2026-12-21）
 
-0.3.38 更新 HarmonyOS NEXT，macOS 沿用 0.3.37，其余平台沿用 0.3.36。下载与运行方式见 [README](README.md)。
+0.3.39 新增 iOS 和 iPadOS，0.3.38 更新 HarmonyOS NEXT，macOS 沿用 0.3.37，其余平台沿用 0.3.36。下载与运行方式见 [README](README.md)。
 
 | 平台 | 发布格式 | 验证范围与限制 |
 | --- | --- | --- |
+| iOS / iPadOS | ARM64 未签名 IPA | iPhone XR 和 iPad A16 真机测试，iPhone Duo 模拟器验证折叠、展开及触控布局，未逐关测试 |
 | Windows x64 | ZIP | 原生 GUI 程序，保留关卡与小游戏调试入口 |
 | Switch | NRO / NSP | 校验程序与安装包结构，待 0.3.36 实机测试 |
 | Linux | 两个 AppImage | 分别面向 x86_64 与 aarch64，使用静态 SDL 库 |

@@ -84,23 +84,32 @@ public:
 #define SHIN_HOST_VERSION "0.3.37"
 #endif
 static void startup_log(const char*phase,const char*detail="")noexcept{
-#ifdef SHIN_HARMONY
+#ifdef SHIN_IOS
+ std::fprintf(stderr,"SHIN %s %s\n",phase,detail);
+#elif defined(SHIN_HARMONY)
  OH_LOG_Print(LOG_APP,LOG_INFO,0,"SHINStartup","%{public}s %{public}s",phase,detail);
 #endif
  try{std::ofstream out(save_root/"startup.log",std::ios::app);out<<phase<<" "<<detail<<"\n";}catch(...){}}
-#if defined(__ANDROID__)
+#if defined(__ANDROID__) || defined(SHIN_IOS)
+#ifdef SHIN_IOS
+extern "C" void ShinControlInsets(float*,float*);
+#endif
 extern "C" __attribute__((visibility("default"))) int SDL_main(int argc,char**argv){
 #elif defined(SHIN_HARMONY)
 int shin_mobile_run(int argc,char**argv){
 #else
 int main(int argc,char**argv){
 #endif
+#ifdef SHIN_IOS
+ SDL_SetHint(SDL_HINT_ORIENTATIONS,"LandscapeLeft LandscapeRight");
+ SDL_SetHint(SDL_HINT_IOS_HIDE_HOME_INDICATOR,"2");
+#endif
  SDL_SetMainReady();bool windowed=false,fresh=false,verify=false;int initial_stage=-1,boss_stage=-1,limit=0;std::string initial_scene="splash";
  char*base=SDL_GetBasePath();fs::path app_dir=base?fs::path(base):fs::current_path();SDL_free(base);data_root=app_dir/"assets";
  if(!fs::exists(data_root/"RESOURCE.RES")&&fs::exists(app_dir.parent_path()/"Resources/assets/RESOURCE.RES"))data_root=app_dir.parent_path()/"Resources/assets";
  char*pref=SDL_GetPrefPath("libaichuan","shin-rebuild");save_root=pref?fs::path(pref):app_dir/"saves";SDL_free(pref);std::error_code ec;fs::create_directories(save_root,ec);
  try{
-#ifdef SHIN_MOBILE
+#if defined(SHIN_MOBILE) && !defined(SHIN_IOS)
  data_root=save_root/"assets";shin::install_mobile_assets(data_root);
 #endif
  for(int i=1;i<argc;++i){std::string arg=argv[i];if(arg=="--help"){std::cout<<"SHIN " SHIN_HOST_VERSION ": --assets PATH --windowed --fresh-start --stage 1..7 --boss-stage 1..7 --scene menu --frames N --verify-assets\n";return 0;}else if(arg=="--assets"&&i+1<argc){data_root=fs::absolute(argv[++i]);if(data_root.extension()==".RES"||data_root.extension()==".res")data_root=data_root.parent_path();}else if(arg=="--windowed")windowed=true;else if(arg=="--fresh-start")fresh=true;else if(arg=="--verify-assets")verify=true;else if(arg=="--stage"&&i+1<argc)initial_stage=std::stoi(argv[++i])-1;else if(arg=="--boss-stage"&&i+1<argc)boss_stage=std::stoi(argv[++i])-1;else if(arg=="--scene"&&i+1<argc)initial_scene=argv[++i];else if(arg=="--frames"&&i+1<argc)limit=std::stoi(argv[++i]);else throw std::runtime_error("Unknown argument: "+arg);}if(initial_stage < -1||initial_stage>6||boss_stage < -1||boss_stage>6)throw std::runtime_error("stage must be 1..7");if(initial_stage>=0||boss_stage>=0)fresh=true;if(verify){shin::AssetStore test((data_root/"RESOURCE.RES").string());test.preload_all_images();std::cout<<"Asset decoding OK\n";return 0;}}catch(const std::exception&e){startup_log("init_error",e.what());std::cerr<<e.what()<<"\n";return 1;}
@@ -138,6 +147,9 @@ SDL_GL_CONTEXT_PROFILE_CORE
  SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE,0);
 #endif
  w=SDL_CreateWindow("蜡笔小新1-重构版",0,0,display_width,display_height,SDL_WINDOW_SHOWN|SDL_WINDOW_OPENGL|SDL_WINDOW_ALLOW_HIGHDPI|SDL_WINDOW_RESIZABLE|(windowed?0:SDL_WINDOW_FULLSCREEN_DESKTOP));if(!w)throw std::runtime_error(SDL_GetError());gpu_context=SDL_GL_CreateContext(w);if(!gpu_context)throw std::runtime_error(SDL_GetError());if(SDL_GL_MakeCurrent(w,gpu_context)!=0)throw std::runtime_error(SDL_GetError());bool vsync=SDL_GL_SetSwapInterval(1)==0&&SDL_GL_GetSwapInterval()==1;startup_log("vsync",vsync?"1":"0");SDL_GL_GetDrawableSize(w,&display_width,&display_height);
+#ifdef SHIN_IOS
+ startup_log("drawable",(std::to_string(display_width)+"x"+std::to_string(display_height)).c_str());
+#endif
  auto gpu=std::make_unique<shin::GpuPresenter>([](const char*name){return SDL_GL_GetProcAddress(name);});startup_log("gpu_renderer",gpu->renderer().c_str());
  shin::load_game_rules((save_root/"gameplay.ini"));
  auto loading_pump=[](){SDL_PumpEvents();};Audio audio;shin::loading_task([&]{audio.prepare_interface_music();},loading_pump);startup_log("initial_music_cached");
@@ -177,6 +189,16 @@ if(event.type==SDL_QUIT)quit=true;if(event.type==SDL_KEYDOWN&&!event.key.repeat)
 )SDL_SetWindowFullscreen(w,(SDL_GetWindowFlags(w)&SDL_WINDOW_FULLSCREEN_DESKTOP)?0:SDL_WINDOW_FULLSCREEN_DESKTOP);if(event.key.keysym.sym==SDLK_ESCAPE)escape=true;}if(event.type==SDL_CONTROLLERDEVICEADDED&&!controller)controller=SDL_GameControllerOpen(event.cdevice.which);}
  if(controller&&!SDL_GameControllerGetAttached(controller)){SDL_GameControllerClose(controller);controller=nullptr;}
  if(background){SDL_Delay(20);continue;}
+#ifdef SHIN_IOS
+ int points_w=0,points_h=0;
+ SDL_GetWindowSize(w,&points_w,&points_h);
+ float safe_left=0,safe_right=0;
+ ShinControlInsets(&safe_left,&safe_right);
+ if(touch.set_window_points(points_w,points_h,safe_left,safe_right)){
+  last_touch_mask=~uint32_t(0);
+  startup_log("touch_points",(std::to_string(points_w)+"x"+std::to_string(points_h)).c_str());
+ }
+#endif
  touch.context(main_menu||option_menu||settings||selecting||intro||(level&&level->paused()));
  auto keys=SDL_GetKeyboardState(nullptr);auto button=[&](SDL_GameControllerButton b){return controller&&SDL_GameControllerGetButton(controller,b);};auto axis=[&](SDL_GameControllerAxis a){return controller?SDL_GameControllerGetAxis(controller,a):0;};bool in_minigame=level&&level->subgame_active();bool menus=main_menu||option_menu||settings||selecting;
  bool mobile_jump=touch.held(202);bool flap_jump=mobile_jump&&level&&!menus&&!in_minigame&&level->player.at(0x5c)==10;
@@ -193,7 +215,8 @@ if(event.type==SDL_QUIT)quit=true;if(event.type==SDL_KEYDOWN&&!event.key.repeat)
  const bool gameplay=!starting&&!main_menu&&!selecting&&!option_menu&&!settings&&!intro&&level&&!level->paused()&&!level->game_over();
  auto elapsed_ns=std::int64_t(double(SDL_GetPerformanceCounter()-clock_start)*1000000000.0/SDL_GetPerformanceFrequency());
  unsigned updates=update_clock.due(elapsed_ns,gameplay&&speed.speed_value!=16?std::int64_t(std::clamp(speed.speed_value,1,209))*1000000:shin::UpdateClock::display_ns);
-#ifdef SHIN_HARMONY
+#if defined(SHIN_HARMONY) || defined(SHIN_IOS)
+ // iPad window scenes may resize after launch or when multitasking.
  // Harmony hides the system bars asynchronously. Rebuild only on a tick
  // that redraws the game, never while the previous frame is being reused.
  // 系统栏收起后可绘制区域才达到全屏。没有逻辑更新时要保留上一帧，避免显示空画布。
@@ -202,8 +225,12 @@ if(event.type==SDL_QUIT)quit=true;if(event.type==SDL_KEYDOWN&&!event.key.repeat)
   SDL_GL_GetDrawableSize(w,&width,&height);
   if(width<=0||height<=0){SDL_Delay(16);continue;}
   if(width!=display_width||height!=display_height){
+#ifdef SHIN_IOS
+   startup_log("drawable_resize",(std::to_string(width)+"x"+std::to_string(height)).c_str());
+#else
    OH_LOG_Print(LOG_APP,LOG_INFO,0,"SHINViewport","%{public}dx%{public}d -> %{public}dx%{public}d",
                 display_width,display_height,width,height);
+#endif
    display_width=width;
    display_height=height;
    view=shin::ViewportLayout::for_client(width,height);
@@ -240,7 +267,17 @@ if(event.type==SDL_QUIT)quit=true;if(event.type==SDL_KEYDOWN&&!event.key.repeat)
 #ifdef SHIN_MOBILE
  // 虚拟按键使用独立的 960 像素宽贴图，高度按屏幕比例换算。
  // 按键状态和贴图尺寸都没变时，直接复用已上传的纹理。
- auto mask=touch.state_mask();bool touch_changed=mask!=last_touch_mask;int touch_h=std::max(1,int(960LL*output_h/std::max(1,output_w)));if(touch_changed||touch_pixels.size()!=size_t(960)*touch_h){touch_changed=true;touch_pixels=touch.pixels(960,touch_h);last_touch_mask=mask;}gpu->overlay(touch_pixels.data(),960,touch_h,output_w,output_h,touch_changed);
+ int touch_w=960;
+#ifdef SHIN_IOS
+ // Keep compact labels readable even on a full-size tablet.
+ if(touch.compact_controls())touch_w=std::min(1920,points_w*3/2);
+#endif
+ auto mask=touch.state_mask();bool touch_changed=mask!=last_touch_mask;
+ int touch_h=std::max(1,int(1LL*touch_w*output_h/std::max(1,output_w)));
+ if(touch_changed||touch_pixels.size()!=size_t(touch_w)*touch_h){
+  touch_changed=true;touch_pixels=touch.pixels(touch_w,touch_h);last_touch_mask=mask;
+ }
+ gpu->overlay(touch_pixels.data(),touch_w,touch_h,output_w,output_h,touch_changed);
 #endif
  SDL_GL_SwapWindow(w);++tick;if(limit>0&&tick>=unsigned(limit))quit=true;
 
