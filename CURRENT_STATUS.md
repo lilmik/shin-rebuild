@@ -2,6 +2,8 @@
 
 0.3.39 新增 iOS 和 iPadOS，0.3.38 更新 HarmonyOS NEXT，macOS 沿用 0.3.37，其余平台沿用 0.3.36。下载与运行方式见 [README](README.md)。
 
+本轮源码修复的编译命令、测试结果、未验证平台和后续工作见[编译与验证记录](docs/BUILD_REVIEW_0.3.39.md)。下表记录已发布版本的验证范围。
+
 | 平台 | 发布格式 | 验证范围与限制 |
 | --- | --- | --- |
 | iOS / iPadOS | ARM64 未签名 IPA | iPhone XR 和 iPad A16 真机测试，iPhone Duo 模拟器验证折叠、展开及触控布局，未逐关测试 |

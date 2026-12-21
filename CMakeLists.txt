@@ -68,6 +68,7 @@ if(EXISTS "${SHIN_ASSET_FILE}")
  add_executable(level_runtime_test tests/level_runtime_test.cpp)
  target_link_libraries(level_runtime_test PRIVATE shin_game)
  add_test(NAME level_runtime COMMAND level_runtime_test "${SHIN_ASSET_FILE}")
+ if(TARGET shin_progress)
  foreach(scene splash menu select options speed scroll slider)
   add_test(NAME render_${scene} COMMAND shin_progress --headless --frames 240 --scene ${scene} --assets "${SHIN_ASSET_FILE}")
  endforeach()
@@ -88,7 +89,12 @@ if(EXISTS "${SHIN_ASSET_FILE}")
  add_test(NAME bonus_mole_return COMMAND shin_progress --headless --frames 16 --scene select --assets "${SHIN_ASSET_FILE}" --script "${CMAKE_CURRENT_SOURCE_DIR}/tests/bonus_mole_return.keys")
  set_tests_properties(bonus_mole_return PROPERTIES PASS_REGULAR_EXPRESSION "scene=stage_select")
  add_test(NAME settings_persistence COMMAND ${CMAKE_COMMAND} "-DEXE=$<TARGET_FILE:shin_progress>" "-DTEST_DIR=${CMAKE_CURRENT_BINARY_DIR}" "-DSCRIPT=${CMAKE_CURRENT_SOURCE_DIR}/tests/speed_apply.keys" "-DASSETS=${SHIN_ASSET_FILE}" -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/settings_persistence.cmake")
+ endif()
 endif()
+
+add_executable(desktop_session_test tests/desktop_session_test.cpp)
+target_include_directories(desktop_session_test PRIVATE src)
+add_test(NAME desktop_session COMMAND desktop_session_test "${CMAKE_CURRENT_BINARY_DIR}/desktop_session_test_data")
 
 # Release verification must execute assertions in recovered-behavior tests.
 get_property(SHIN_TEST_TARGETS DIRECTORY PROPERTY BUILDSYSTEM_TARGETS)
@@ -106,6 +112,7 @@ endforeach()
 
 add_executable(progress_save_test tests/progress_save_test.cpp)
 target_compile_features(progress_save_test PRIVATE cxx_std_17)
+add_test(NAME progress_save COMMAND progress_save_test "${CMAKE_CURRENT_BINARY_DIR}/progress_save_test_data")
 
 if(WIN32)
  add_executable(flac_audio_probe tests/flac_audio_probe.cpp)

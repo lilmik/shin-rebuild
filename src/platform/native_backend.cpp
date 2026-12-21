@@ -33,10 +33,17 @@ NativeWindow::NativeWindow(const wchar_t* title,int width,int height,bool start_
  RECT r{0,0,width,height};AdjustWindowRect(&r,WS_OVERLAPPEDWINDOW,FALSE);
  window_=CreateWindowW(c.lpszClassName,title,WS_OVERLAPPEDWINDOW,CW_USEDEFAULT,CW_USEDEFAULT,r.right-r.left,r.bottom-r.top,nullptr,nullptr,c.hInstance,this);
  if(!window_)throw std::runtime_error("CreateWindow failed");
- gpu_dc_=GetDC(window_);PIXELFORMATDESCRIPTOR pf{};pf.nSize=sizeof(pf);pf.nVersion=1;pf.dwFlags=PFD_DRAW_TO_WINDOW|PFD_SUPPORT_OPENGL|PFD_DOUBLEBUFFER;pf.iPixelType=PFD_TYPE_RGBA;pf.cColorBits=32;int format=ChoosePixelFormat(gpu_dc_,&pf);if(!format||!SetPixelFormat(gpu_dc_,format,&pf))throw std::runtime_error("GPU pixel format unavailable");gpu_context_=wglCreateContext(gpu_dc_);if(!gpu_context_||!wglMakeCurrent(gpu_dc_,gpu_context_))throw std::runtime_error("GPU context unavailable");
+ try{
+ gpu_dc_=GetDC(window_);
+ if(!gpu_dc_)throw std::runtime_error("GetDC failed");
+ PIXELFORMATDESCRIPTOR pf{};pf.nSize=sizeof(pf);pf.nVersion=1;pf.dwFlags=PFD_DRAW_TO_WINDOW|PFD_SUPPORT_OPENGL|PFD_DOUBLEBUFFER;pf.iPixelType=PFD_TYPE_RGBA;pf.cColorBits=32;int format=ChoosePixelFormat(gpu_dc_,&pf);if(!format||!SetPixelFormat(gpu_dc_,format,&pf))throw std::runtime_error("GPU pixel format unavailable");gpu_context_=wglCreateContext(gpu_dc_);if(!gpu_context_||!wglMakeCurrent(gpu_dc_,gpu_context_))throw std::runtime_error("GPU context unavailable");
  using SwapInterval=BOOL(WINAPI*)(int);using GetInterval=int(WINAPI*)();auto swap_interval=reinterpret_cast<SwapInterval>(wglGetProcAddress("wglSwapIntervalEXT"));auto get_interval=reinterpret_cast<GetInterval>(wglGetProcAddress("wglGetSwapIntervalEXT"));if(swap_interval&&reinterpret_cast<std::intptr_t>(swap_interval)>3)vsync_enabled_=swap_interval(1)&&(!get_interval||get_interval()==1);
  gpu_=std::make_unique<shin::GpuPresenter>([](const char*name)->void*{auto p=wglGetProcAddress(name);auto v=reinterpret_cast<std::intptr_t>(p);if(!p||v==1||v==2||v==3||v==-1)p=reinterpret_cast<PROC>(GetProcAddress(GetModuleHandleW(L"opengl32.dll"),name));return reinterpret_cast<void*>(p);});std::ofstream("gpu_renderer.log")<<gpu_->renderer()<<"\nvsync="<<vsync_enabled_<<"\nOpenGL GPU scaling: nearest / bilinear / xBRZ freescale\n";
 SendMessageW(window_,WM_SETICON,ICON_BIG,reinterpret_cast<LPARAM>(c.hIcon));SendMessageW(window_,WM_SETICON,ICON_SMALL,reinterpret_cast<LPARAM>(LoadImageW(c.hInstance,MAKEINTRESOURCEW(101),IMAGE_ICON,GetSystemMetrics(SM_CXSMICON),GetSystemMetrics(SM_CYSMICON),LR_SHARED)));if(start_fullscreen){toggle_fullscreen();windowed_placement_.showCmd=SW_SHOWNORMAL;}ShowWindow(window_,SW_SHOW);UpdateWindow(window_);
+ }catch(...){
+  release_window();
+  throw;
+ }
 }
 void NativeWindow::cycle_scale_mode(){scale_mode_=(scale_mode_+1)%3;scale_notice_until_=GetTickCount64()+2500;InvalidateRect(window_,nullptr,FALSE);}
 void NativeWindow::toggle_fullscreen(){
@@ -47,7 +54,17 @@ void NativeWindow::toggle_fullscreen(){
  InvalidateRect(window_,nullptr,FALSE);
 }
 void NativeWindow::release_backbuffer(){if(back_dc_&&back_previous_)SelectObject(back_dc_,back_previous_);if(back_bitmap_)DeleteObject(back_bitmap_);if(back_dc_)DeleteDC(back_dc_);back_dc_=nullptr;back_bitmap_=nullptr;back_previous_=nullptr;back_width_=back_height_=0;}
-NativeWindow::~NativeWindow(){gpu_.reset();if(gpu_context_){wglMakeCurrent(nullptr,nullptr);wglDeleteContext(gpu_context_);}if(gpu_dc_)ReleaseDC(window_,gpu_dc_);if(IsWindow(window_))DestroyWindow(window_);release_backbuffer();}
+NativeWindow::~NativeWindow(){release_window();}
+void NativeWindow::release_window() noexcept{
+ gpu_.reset();
+ if(gpu_context_){
+  if(wglGetCurrentContext()==gpu_context_)wglMakeCurrent(nullptr,nullptr);
+  wglDeleteContext(gpu_context_);
+ }
+ if(gpu_dc_)ReleaseDC(window_,gpu_dc_);
+ if(IsWindow(window_))DestroyWindow(window_);
+ release_backbuffer();
+}
 bool NativeWindow::pump(){MSG m;while(PeekMessageW(&m,nullptr,0,0,PM_REMOVE)){if(m.message==WM_QUIT)return false;TranslateMessage(&m);DispatchMessageW(&m);}return !input_.quit_requested;}
 void NativeWindow::present(const std::uint8_t* p,const std::array<std::uint32_t,256>& palette){if(!p)throw std::invalid_argument("null pixels");for(std::size_t i=0;i<rgb_.size();++i)rgb_[i]=palette[p[i]];if(gpu_){paint(gpu_dc_);return;}InvalidateRect(window_,nullptr,FALSE);UpdateWindow(window_);}
 void NativeWindow::present(const std::uint8_t*p,const std::array<std::uint32_t,256>&palette,int w,int h,const std::uint32_t*border){if(w<=0||h<=0)return;width_=w;height_=h;rgb_.resize(std::size_t(w)*h);for(std::size_t i=0;i<rgb_.size();++i)rgb_[i]=border&&border[i]?border[i]&0xffffffu:palette[p[i]];if(gpu_){paint(gpu_dc_);return;}InvalidateRect(window_,nullptr,FALSE);UpdateWindow(window_);}

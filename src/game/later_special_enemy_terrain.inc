@@ -1,5 +1,4 @@
 
-  int iVar1;
   int iVar2;
   int iVar3;
   int iVar4;
@@ -12,7 +11,7 @@
     }
     iVar4 = 0;
     do {
-      iVar3 = probe(iVar1 + 0x20,e.at(4),e.at(8) - iVar4);
+      iVar3 = probe(e.at(4),e.at(8) - iVar4);
       if (iVar3 == 0) {
         e.at(8) = e.at(8) - iVar4;
         e.at(0x4c) = e.at(0x4c) + 2;
@@ -25,7 +24,7 @@
       return;
     }
     do {
-      iVar3 = probe(iVar1 + 0x20,e.at(4),iVar4);
+      iVar3 = probe(e.at(4),iVar4);
       if (iVar3 == 0) {
         e.at(8) = iVar4;
         return;
@@ -35,9 +34,8 @@
     return;
   }
   iVar3 = 0;
-  iVar4 = 0;
   do {
-    iVar2 = probe(iVar4,e.at(4),e.at(8) - iVar3);
+    iVar2 = probe(e.at(4),e.at(8) - iVar3);
     if (iVar2 == 0) {
       e.at(8) = e.at(8) - iVar3;
       return;
@@ -47,14 +45,14 @@
   iVar3 = e.at(4);
   if (e.at(0x40) < iVar3) {
     do {
-      iVar2 = probe(iVar4,iVar3,e.at(0x44));
+      iVar2 = probe(iVar3,e.at(0x44));
       if (iVar2 == 0) goto LAB_00432e19;
       iVar3 = iVar3 + -1;
     } while (e.at(0x40) <= iVar3);
   }
   else if (iVar3 < e.at(0x40)) {
     do {
-      iVar2 = probe(iVar4,iVar3,e.at(0x44));
+      iVar2 = probe(iVar3,e.at(0x44));
       if (iVar2 == 0) goto LAB_00432e19;
       iVar3 = iVar3 + 1;
     } while (iVar3 <= e.at(0x40));
@@ -63,7 +61,7 @@ LAB_00432e1c:
   iVar3 = e.at(8);
   if (e.at(0x44) < iVar3) {
     do {
-      iVar2 = probe(iVar4,e.at(4),iVar3);
+      iVar2 = probe(e.at(4),iVar3);
       if (iVar2 == 0) {
         e.at(8) = iVar3;
         return;
@@ -76,7 +74,7 @@ LAB_00432e1c:
     return;
   }
   do {
-    iVar2 = probe(iVar4,e.at(4),iVar3);
+    iVar2 = probe(e.at(4),iVar3);
     if (iVar2 == 0) {
       e.at(8) = iVar3;
       return;

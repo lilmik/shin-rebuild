@@ -21,7 +21,13 @@ struct ProgressSave {
  backup<<source.rdbuf();backup.close();
  if(source.bad()||!backup)throw std::runtime_error("progress backup write failed");
  }std::filesystem::remove(p);}std::filesystem::rename(tmp,p);}
- bool try_save(const std::filesystem::path&p,std::string&error)const noexcept{try{save(p);error.clear();return true;}catch(const std::exception&e){error=e.what();return false;}catch(...){error="Unknown save error";return false;}}
+ bool try_save(const std::filesystem::path&p,std::string&error)const noexcept{try{save(p);error.clear();return true;}catch(const std::exception&e){
+   try{error=e.what();}catch(...){error.clear();}
+  }catch(...){
+   try{error="Unknown save error";}catch(...){error.clear();}
+  }
+  return false;
+ }
  // stage 从 0 开始，stages 表示已开放的关卡数。通关后开放下一关，重玩前面的关卡不会降低进度。
  bool complete(int stage){int n=std::clamp(stage+2,1,7);if(n<=stages)return false;stages=n;return true;}
  bool unlock(int index){if(index<0||index>=5||bonus[index])return false;bonus[index]=true;return true;}

@@ -20,6 +20,6 @@ Both packages include the runtime assets. For development, pass `--assets /path/
 
 Arrow keys move/select; Space attacks/flips/strikes; Enter confirms/pauses; F6 exits a minigame; F10 switches GPU nearest/linear/xBRZ; F11 toggles fullscreen; Esc returns from menus. Controllers use SDL mappings and the right trigger switches filters. macOS function keys may need Fn.
 
-`--stage 1..7`, `--boss-stage 1..7` (10 of each weapon), `--fresh-start`, `--windowed`, `--frames N`, `--scene menu`, `--verify-assets`, `--help` are supported. Debug stage entries should be combined with `--fresh-start` to avoid modifying progress. Settings and logs use SDL's per-user application directory; saves are not written beside the executable.
+`--stage 1..7`, `--boss-stage 1..7` (10 of each weapon), `--fresh-start`, `--windowed`, `--frames N`, `--scene menu`, `--verify-assets`, `--help` are supported. Fresh starts and debug stage entries keep progress in memory and leave existing saves untouched. Settings and logs use SDL's per-user application directory; saves are not written beside the executable.
 
 GPU is required for normal play. `SHIN_ALLOW_SOFTWARE_GPU=1` is an explicit software-renderer test override, not a hardware performance claim. No changes to Windows/Switch release packages are implied by this port.

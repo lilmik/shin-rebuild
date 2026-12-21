@@ -17,7 +17,7 @@ public:
  std::vector<EntityPayload*>targets(){std::vector<EntityPayload*>out;for(auto&a:actors)if(a.e.state!=2&&a.e.at(0x50)!=4)out.push_back(&a.e);return out;}
  void trigger(EntityPayload&e,int direction){if(e.state!=2&&e.at(0x50)!=4&&e.at(0x50)!=5&&direction>=0&&direction<=2)pose(e,direction);}
  bool hurt(EntityPayload&e){if(e.state==2||e.at(0x50)==4)return false;pose(e,4);sounds.push_back("RESOURCE/punch2.wav");return true;}
- void terrain(EntityPayload&e,const CollisionWorld&world,int param_2){auto probe=[&](int,int x,int y){return world.body(rectangle(e),x,y);};
+ void terrain(EntityPayload&e,const CollisionWorld&world,int param_2){auto probe=[&](int x,int y){return world.body(rectangle(e),x,y);};
 #include "later_special_enemy_terrain.inc"
  }
  void tick(int cx,int cy,PlayerPayload&p,AssetStore&a,IndexedSurface&f){for(auto&actor:actors){auto&e=actor.e;if(e.state==2)continue;const auto&size=a.image(names[12]);e.at(0x64)=size.width;e.at(0x68)=size.height;e.at(0x40)=e.at(4);e.at(0x44)=e.at(8);int state=e.at(0x50);

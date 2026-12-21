@@ -17,7 +17,7 @@ struct LevelRuntimeTestAccess {
   require(r.later_mechanisms_.objects.size()==std::size_t(later));
   require(r.springs_->size()+r.later_springs_.objects.size()==std::size_t(springs));
   require(r.scene_objects_.objects.size()==std::size_t(static_icons));
-  if(r.scene_.stage==2){int clouds=0;for(auto&m:r.scene_.placements)clouds+=m.type==0x3a;require(r.flying_scenery_.active_count()==std::size_t(clouds));}
+  if(r.scene_.stage==2){int clouds=0;for(auto&m:r.scene_.placements)clouds+=m.type==0x3a;require(r.flying_scenery_.prepared_count()==std::size_t(clouds));}
   if(r.scene_.stage==6)require(r.fixed_scenery_.size()==1);
   require(r.emitters_.objects.size()==std::size_t(emitters));require(r.fire_traps_.objects.size()==std::size_t(fire));
   for(auto&o:r.objects_->objects()){auto&m=r.scene_.placements[o.placement];auto&im=r.assets_.image(map_placement_asset(m.type));require(o.payload.at(4)==m.pixel_x(im.width)&&o.payload.at(8)==m.pixel_y(im.height));}

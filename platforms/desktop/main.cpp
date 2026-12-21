@@ -1,6 +1,7 @@
 #include "graphics/gpu/presenter.hpp"
 #include "game/dedication_splash.hpp"
-#include "game/progress_save.hpp"
+#include "session.hpp"
+#include <limits>
 #include "core/update_clock.hpp"
 #include "core/loading_task.hpp"
 #include "core/interface_music_cache.hpp"
@@ -112,9 +113,37 @@ int main(int argc,char**argv){
 #if defined(SHIN_MOBILE) && !defined(SHIN_IOS)
  data_root=save_root/"assets";shin::install_mobile_assets(data_root);
 #endif
- for(int i=1;i<argc;++i){std::string arg=argv[i];if(arg=="--help"){std::cout<<"SHIN " SHIN_HOST_VERSION ": --assets PATH --windowed --fresh-start --stage 1..7 --boss-stage 1..7 --scene menu --frames N --verify-assets\n";return 0;}else if(arg=="--assets"&&i+1<argc){data_root=fs::absolute(argv[++i]);if(data_root.extension()==".RES"||data_root.extension()==".res")data_root=data_root.parent_path();}else if(arg=="--windowed")windowed=true;else if(arg=="--fresh-start")fresh=true;else if(arg=="--verify-assets")verify=true;else if(arg=="--stage"&&i+1<argc)initial_stage=std::stoi(argv[++i])-1;else if(arg=="--boss-stage"&&i+1<argc)boss_stage=std::stoi(argv[++i])-1;else if(arg=="--scene"&&i+1<argc)initial_scene=argv[++i];else if(arg=="--frames"&&i+1<argc)limit=std::stoi(argv[++i]);else throw std::runtime_error("Unknown argument: "+arg);}if(initial_stage < -1||initial_stage>6||boss_stage < -1||boss_stage>6)throw std::runtime_error("stage must be 1..7");if(initial_stage>=0||boss_stage>=0)fresh=true;if(verify){shin::AssetStore test((data_root/"RESOURCE.RES").string());test.preload_all_images();std::cout<<"Asset decoding OK\n";return 0;}}catch(const std::exception&e){startup_log("init_error",e.what());std::cerr<<e.what()<<"\n";return 1;}
+ for(int i=1;i<argc;++i){
+  const std::string arg=argv[i];
+  if(arg=="--help"){
+   std::cout<<"SHIN " SHIN_HOST_VERSION ": --assets PATH --windowed --fresh-start --stage 1..7 --boss-stage 1..7 --scene menu --frames N --verify-assets\n";
+   return 0;
+  }else if(arg=="--assets"&&i+1<argc){
+   data_root=fs::absolute(argv[++i]);
+   if(data_root.extension()==".RES"||data_root.extension()==".res")data_root=data_root.parent_path();
+  }else if(arg=="--windowed")windowed=true;
+  else if(arg=="--fresh-start")fresh=true;
+  else if(arg=="--verify-assets")verify=true;
+  else if(arg=="--stage"&&i+1<argc)initial_stage=shin::desktop::parse_number(argv[++i],1,7)-1;
+  else if(arg=="--boss-stage"&&i+1<argc)boss_stage=shin::desktop::parse_number(argv[++i],1,7)-1;
+  else if(arg=="--scene"&&i+1<argc)initial_scene=argv[++i];
+  else if(arg=="--frames"&&i+1<argc)limit=shin::desktop::parse_number(argv[++i],0,std::numeric_limits<int>::max());
+  else throw std::runtime_error("Unknown or incomplete argument: "+arg);
+ }
+ if(initial_stage>=0||boss_stage>=0)fresh=true;
+ if(verify){
+  shin::AssetStore test((data_root/"RESOURCE.RES").string());
+  test.preload_all_images();
+  std::cout<<"Asset decoding OK\n";
+  return 0;
+ }
+ }catch(const std::exception&e){
+  startup_log("init_error",e.what());
+  std::cerr<<e.what()<<"\n";
+  return 1;
+ }
 
- SDL_Window*w=nullptr;SDL_Renderer*r=nullptr;SDL_GLContext gpu_context=nullptr;
+ SDL_Window*w=nullptr;SDL_GLContext gpu_context=nullptr;
  startup_log("=== SHIN " SHIN_HOST_VERSION " startup ===");
  try{
  SDL_SetHint(SDL_HINT_VIDEO_HIGHDPI_DISABLED,"0");if(SDL_Init(SDL_INIT_VIDEO|SDL_INIT_AUDIO|SDL_INIT_GAMECONTROLLER)!=0)throw std::runtime_error(SDL_GetError());
@@ -163,9 +192,13 @@ display_height);shin::IndexedSurface frame(view.logical_width,view.logical_heigh
  std::vector<uint32_t>rgba(frame.pixels.size());startup_log("archive_and_texture_ready");shin::loading_task([&]{assets.preload_all_images();},loading_pump);startup_log("images_cached");
  auto dedication=std::make_unique<shin::DedicationSplash>((data_root/"overrides/dedication.rgba"));shin::IndexedSurface dedication_frame(display_width,display_height);bool dedication_active=false;
  int display_filter=0;unsigned filter_notice_until=0;
- SDL_GameController*controller=nullptr;for(int i=0;i<SDL_NumJoysticks();++i)if(SDL_IsGameController(i)){controller=SDL_GameControllerOpen(i);break;}bool trigger_held=false;shin::InputState input;shin::TouchControls touch;bool touch_filter_held=false,background=false;uint32_t last_touch_mask=~uint32_t(0);std::vector<uint32_t>touch_pixels;
- std::unique_ptr<shin::LevelRuntime>level;std::unique_ptr<shin::StageIntro>intro;unsigned stage=0;shin::SplashSequence splash;bool starting=true;bool standalone_bonus=false,quit=false,selecting=false,main_menu=true,option_menu=false;shin::MainMenu menu(SDL_GetTicks());shin::OptionMenu options;shin::SpeedConfig speed;int scrolling=0;std::unique_ptr<shin::SettingsMenu> settings;const std::filesystem::path progress_path=(save_root/"progress.dat");shin::ProgressSave progress;if(!fresh)progress.load(progress_path);shin::StageSelect select(progress.stages,progress.bonus);
- bool save_pending=false;auto save_progress=[&]{std::string error;save_pending=!progress.try_save(progress_path,error);if(save_pending)startup_log("SAVE_WARNING",error.c_str());};
+ SDL_GameController*controller=nullptr;for(int i=0;i<SDL_NumJoysticks();++i)if(SDL_IsGameController(i)){controller=SDL_GameControllerOpen(i);break;}bool trigger_held=false;shin::InputState input;shin::TouchControls touch;bool touch_filter_held=false,background=false;
+#ifdef SHIN_MOBILE
+ uint32_t last_touch_mask=~uint32_t(0);
+ std::vector<uint32_t>touch_pixels;
+#endif
+ std::unique_ptr<shin::LevelRuntime>level;std::unique_ptr<shin::StageIntro>intro;unsigned stage=0;shin::SplashSequence splash;bool starting=true;bool standalone_bonus=false,quit=false,selecting=false,main_menu=true,option_menu=false;shin::MainMenu menu(SDL_GetTicks());shin::OptionMenu options;shin::SpeedConfig speed;int scrolling=0;std::unique_ptr<shin::SettingsMenu> settings;const std::filesystem::path progress_path=(save_root/"progress.dat");shin::desktop::SessionProgress progress(progress_path,fresh);shin::StageSelect select(progress.stages,progress.bonus);
+ bool save_pending=false;auto save_progress=[&]{std::string error;save_pending=!progress.persist(error);if(save_pending)startup_log("SAVE_WARNING",error.c_str());};
  startup_log("progress_and_menu_ready");
  auto start=[&](unsigned n){shin::loading_task([&]{audio.prepare_music(n+4);},loading_pump);startup_log("level_music_cached");startup_log("level_create_begin");standalone_bonus=false;selecting=false;palette=assets.palette("shin.pal");stage=n;level=shin::loading_task([&]{return std::make_unique<shin::LevelRuntime>(assets,(data_root/"RESOURCE.RES").string(),int(n));},loading_pump);startup_log("level_created");intro.reset();if(n<=6)intro=std::make_unique<shin::StageIntro>(n,true);
  level->unlock_bonus=[&](int i){if(!standalone_bonus&&progress.unlock(i))save_progress();};
@@ -182,11 +215,18 @@ display_height);shin::IndexedSurface frame(view.logical_width,view.logical_heigh
  if(event.type==SDL_APP_DIDENTERFOREGROUND){background=false;touch.clear();update_clock.reset();Mix_Resume(-1);Mix_ResumeMusic();}
  if(event.type==SDL_WINDOWEVENT&&event.window.event==SDL_WINDOWEVENT_FOCUS_LOST)touch.clear();
 #endif
-if(event.type==SDL_QUIT)quit=true;if(event.type==SDL_KEYDOWN&&!event.key.repeat){if(event.key.keysym.sym==SDLK_F10)filter_pressed=true;if(event.key.keysym.sym==SDLK_F11
-#ifdef SHIN_MOBILE
- &&false
+ if(event.type==SDL_QUIT)quit=true;
+ if(event.type==SDL_KEYDOWN&&!event.key.repeat){
+  if(event.key.keysym.sym==SDLK_F10)filter_pressed=true;
+#ifndef SHIN_MOBILE
+  if(event.key.keysym.sym==SDLK_F11){
+   SDL_SetWindowFullscreen(w,(SDL_GetWindowFlags(w)&SDL_WINDOW_FULLSCREEN_DESKTOP)?0:SDL_WINDOW_FULLSCREEN_DESKTOP);
+  }
 #endif
-)SDL_SetWindowFullscreen(w,(SDL_GetWindowFlags(w)&SDL_WINDOW_FULLSCREEN_DESKTOP)?0:SDL_WINDOW_FULLSCREEN_DESKTOP);if(event.key.keysym.sym==SDLK_ESCAPE)escape=true;}if(event.type==SDL_CONTROLLERDEVICEADDED&&!controller)controller=SDL_GameControllerOpen(event.cdevice.which);}
+  if(event.key.keysym.sym==SDLK_ESCAPE)escape=true;
+ }
+ if(event.type==SDL_CONTROLLERDEVICEADDED&&!controller)controller=SDL_GameControllerOpen(event.cdevice.which);
+ }
  if(controller&&!SDL_GameControllerGetAttached(controller)){SDL_GameControllerClose(controller);controller=nullptr;}
  if(background){SDL_Delay(20);continue;}
 #ifdef SHIN_IOS

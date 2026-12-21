@@ -7,7 +7,7 @@ int main(int argc,char**argv){
  for(int i=0;i<5;++i){shin::game::EntityPayload item;item.kind=kinds[i];auto before=level.player.at(fields[i]);shin::game::respond_player_object(level.player,item,level);if(level.player.at(fields[i])!=before+1||item.at(0x3c)!=1||item.at(0x38)!=-15)return 6;}
  {shin::game::EntityPayload spring;spring.kind=0x40;spring.at(4)=0;spring.at(8)=65;spring.at(0x14)=56;spring.at(0x18)=10;level.player.at(0x58)=4;
   shin::game::respond_player_object(level.player,spring,level);if(level.player.at(0x58)!=-35||spring.at(0x50)!=1)return 7;}
- {shin::Projectile bomb;level.call(0x42b300,bomb,{0x42,0x42b3d0,0x42b460,8,100,100});if(level.explosion_count()!=1)return 8;
+ {shin::Projectile bomb;bomb.kind=shin::ProjectileKind::water_bomb;level.call(0x42b300,bomb,{0x42,0x42b3d0,0x42b460,8,100,100});if(level.explosion_count()!=1)return 8;
   for(int i=0;i<12;++i)level.tick(keys,f);if(level.explosion_count()!=0)return 9;}
  auto&p=level.player;p.at(0x8c)=2;p.at(8)=1000;p.at(12)=3000;
  p.at(0x5c)=4;p.at(0x1c)=1;p.at(0x20)=4;p.at(0xb4)=1;

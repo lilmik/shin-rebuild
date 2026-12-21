@@ -22,6 +22,7 @@ class NativeWindow {
  HDC gpu_dc_{};HGLRC gpu_context_{};std::unique_ptr<shin::GpuPresenter> gpu_;
  void toggle_fullscreen();
  void release_backbuffer();
+ void release_window() noexcept;
  static LRESULT CALLBACK proc(HWND,UINT,WPARAM,LPARAM);
  void paint(HDC);
 public:
