@@ -3,3 +3,4 @@ import { i18n } from '@kit.LocalizationKit';
 import { inputMethod } from '@kit.IMEKit';
 import pointer from '@ohos.multimodalInput.pointer';
 export const provideArkTSObjects: (ability: UIAbility, manager: abilityAccessCtrl.AtManager, system: typeof i18n.System, setPointerVisible: typeof pointer.setPointerVisibleSync, ime: inputMethod.InputMethodController) => void;
+export const gamepadPresence: (connected: boolean) => void;

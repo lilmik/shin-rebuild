@@ -30,6 +30,6 @@ ENTER 对应原有武器选择操作；SPACE 对应 Windows 空格。移动端�
 - 移动端：platforms/MOBILE_README.md、platforms/android/build.ps1、platforms/harmony/build.ps1。
 - tools/prepare_mobile.py：从本地运行素材目录生成移动资源清单与缓存输入；生成内容不上传仓库。
 - tools/：保留素材查看、音频检查、打包及源码维护工具；tests/ 保留回归和快速验证源代码。
-- tests/touch_layout_test.cpp：字号及文字/方向符号居中；tests/touch_controls_test.cpp：触控状态。部分旧布局断言需随布局变化更新，不能把旧测试全部通过作为当前发布依据。
+- 移动端源码已更新为毛玻璃十字键，手柄接入后可点 DISPLAY 下方的 HIDE 隐藏触控层。操作方法见 [移动端说明](platforms/MOBILE_README.md)。tests/touch_layout_test.cpp、touch_controls_test.cpp 和 ios_touch_test.cpp 覆盖分区、显隐及安全边距，仍需真机验证手柄热插拔和 GPU 性能。
 
 经项目作者确认，运行所需 RESOURCE.RES、图像、无损音乐与 overrides 已补充到 assets/。安装包、解码缓存、个人存档和签名密钥仍排除。客厅图标由项目作者提供。源码 GPL 许可证不重新授权原版素材。

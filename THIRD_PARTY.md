@@ -25,3 +25,14 @@ A source publication is not a completed license review for distributing every po
 `src/third_party/dr_flac.h` contains dr_flac 0.13.5 from the dr_libs project. It is used under its MIT No Attribution (MIT-0) option; the complete upstream notices remain in the header. Upstream: https://github.com/mackron/dr_libs .
 
 `resources/windows/living-room.ico` is an application-icon conversion of the author-provided living-room artwork. Its artwork notice is the same as `docs/images/living-room.png`.
+
+## Mobile touch labels
+
+The six fixed English labels in `src/platform/touch_labels.hpp` were rendered
+with [Jersey 25 Regular](https://github.com/google/fonts/tree/main/ofl/jersey25),
+Copyright 2023 The Soft Type Project Authors (https://github.com/scfried/soft-type-jersey),
+licensed under the [SIL Open Font License 1.1](https://github.com/google/fonts/blob/main/ofl/jersey25/OFL.txt).
+Only rendered words ship with the game. To regenerate them, save
+[Jersey25-Regular.ttf](https://raw.githubusercontent.com/google/fonts/main/ofl/jersey25/Jersey25-Regular.ttf)
+in `build/touch/` and follow the commands in `tools/touch_labels.mm`.
+The source font SHA-256 is `4d4acdd89a748e9548041a3046d95536c500e1a7be9197c6aeef7d980f79d370`.

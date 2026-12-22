@@ -1,90 +1,152 @@
 #pragma once
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <cstdint>
 #include <map>
 #include <vector>
-#include <cstdint>
-#include <algorithm>
+#include "touch_art.hpp"
+
 namespace shin {
-// Coordinates are normalized to the full drawable, independent of game camera.
 class TouchControls {
- struct Point {float x,y;};
- std::map<int64_t,Point> fingers_;
 public:
- struct Button {float x,y,w,h;unsigned key;const char*label;};
- bool menu_=false;
-#ifdef SHIN_IOS
- int width_pt=0,height_pt=0;
- float left_pt=0,right_pt=0;
- bool wide_phone()const{return height_pt>=450&&height_pt<600&&width_pt>=height_pt&&width_pt<=1.6f*height_pt;}
- bool compact_controls()const{return std::min(width_pt,height_pt)>=600||wide_phone();}
- bool set_window_points(int w,int h,float left=0,float right=0){
-  if(w<=0||h<=0||(width_pt==w&&height_pt==h&&left==left_pt&&right==right_pt))return false;
-  width_pt=w;height_pt=h;left_pt=left;right_pt=right;
-  clear();
-  return true;
- }
-#endif
- std::vector<Button> buttons()const{std::vector<Button> layout{
- {.02f,.66f,.09f,.13f,37,"<"},{.20f,.66f,.09f,.13f,39,">"},
- {.11f,.53f,.09f,.13f,38,"^"},{.11f,.79f,.09f,.13f,40,"v"},
- {.89f,.76f,.09f,.13f,32,"SPACE"},{.89f,.54f,.09f,.13f,202,"JUMP"},
- {.89f,.10f,.09f,.13f,13,"ENTER"},{.02f,.04f,.09f,.13f,27,"ESC"},
- {.02f,.20f,.09f,.13f,121,"DISPLAY"}};
-#ifdef SHIN_IOS
- // Anchor large-screen controls in points, then normalize once for both
- // drawing and hit testing. Keep the compact phone layout when folded.
- if(compact_controls()){
-  auto place=[&](Button& b,float x,float y,float w,float h){
-   b.x=x/width_pt;b.y=y/height_pt;b.w=w/width_pt;b.h=h/height_pt;
-  };
-  const float d=wide_phone()?52:56,bottom=std::max(64.f,height_pt*.13f);
-  // Keep the controls within thumb reach even with large camera insets.
-  const float margin=32;
-  const float edge=std::clamp(left_pt+8,margin,40.f);
-  const float top=height_pt-bottom-3*d,right=width_pt-std::clamp(right_pt+8,margin,40.f)-68;
-  place(layout[0],edge,top+d,d,d);
-  place(layout[1],edge+2*d,top+d,d,d);
-  place(layout[2],edge+d,top,d,d);
-  place(layout[3],edge+d,top+2*d,d,d);
-  place(layout[4],right,top+2*d-12,68,d);
-  place(layout[5],right,top+d-32,68,d);
-  place(layout[6],right,44,68,46);
-  place(layout[7],edge,44,68,46);
-  place(layout[8],edge,102,68,46);
-  return layout;
- }
- // Keep the controls clear of the XR notch in either landscape orientation.
- // Both drawing and hit testing use these same normalized coordinates.
- for(auto& b:layout)b.x+=b.x<.5f?.04f:-.04f;
-#endif
- return layout;
- }
- void context(bool menu){menu_=menu;}
- // 按触点编号保存当前位置。移开一根手指时，落在同一按键上的其他手指仍然有效。
- void finger(int64_t id,float x,float y,bool down){if(down)fingers_[id]={x,y};else fingers_.erase(id);}
- void clear(){fingers_.clear();}
- // 按钮包含左边和上边，排除右边和下边，避免共用边界的按键同时命中。
- bool held(unsigned key)const{for(auto&b:buttons())if(b.key==key)for(auto&f:fingers_)if(f.second.x>=b.x&&f.second.x<b.x+b.w&&f.second.y>=b.y&&f.second.y<b.y+b.h)return true;return false;}
- // 低位按按钮排列顺序编码，与虚拟键码无关。第 29 位单独记录菜单状态。
- uint32_t state_mask()const{uint32_t mask=(menu_?1u<<29:0);unsigned i=0;for(auto&b:buttons()){if(held(b.key))mask|=uint32_t(1)<<i;++i;}return mask;}
- std::vector<uint32_t> pixels(int w=960,int h=540)const{
-  std::vector<uint32_t>out(size_t(w)*h,0);
-  const char*letters="ABCDEFGHIJKLMNOPQRSTUVWXYZ<>^v";
-  const unsigned char glyph[][5]={{126,17,17,17,126},{127,73,73,73,54},{62,65,65,65,34},{127,65,65,34,28},{127,73,73,73,65},{127,9,9,9,1},{62,65,73,73,122},{127,8,8,8,127},{0,65,127,65,0},{32,64,65,63,1},{127,8,20,34,65},{127,64,64,64,64},{127,2,12,2,127},{127,4,8,16,127},{62,65,65,65,62},{127,9,9,9,6},{62,65,81,33,94},{127,9,25,41,70},{70,73,73,73,49},{1,1,127,1,1},{63,64,64,64,63},{31,32,64,32,31},{127,32,24,32,127},{99,20,8,20,99},{3,4,120,4,3},{97,81,73,69,67},{8,20,34,0,0},{34,20,8,0,0},{4,2,1,2,4},{1,2,4,2,1}};
-  for(auto&b:buttons()){int x=int(b.x*w),y=int(b.y*h),bw=int(b.w*w),bh=int(b.h*h);bool on=held(b.key);for(int j=0;j<bh;++j)for(int i=0;i<bw;++i){bool edge=i<2||j<2||i>=bw-2||j>=bh-2;out[size_t(y+j)*w+x+i]=edge?0xbbb0bac8u:on?0xb04488ccu:0x70202c40u;}
-   int minx=10000,miny=10000,maxx=-1,maxy=-1;
-   auto visit=[&](auto plot){for(int c=0;b.label[c];++c){const char*at=std::find(letters,letters+sizeof(glyph)/5,b.label[c]);if(at==letters+sizeof(glyph)/5)continue;for(int i=0;i<5;++i)for(int j=0;j<7;++j)if(glyph[at-letters][i]&(1<<j))plot(c*6+i,j);}};
-   visit([&](int i,int j){minx=std::min(minx,i);maxx=std::max(maxx,i);miny=std::min(miny,j);maxy=std::max(maxy,j);});
-   if(maxx>=0){int scale=std::max(1,std::min((bw-4)/41,(bh-4)/7));
-#ifdef SHIN_IOS
-    if(compact_controls()){
-     const int target=b.key>=37&&b.key<=40?bh/3:bh/5;
-     scale=std::max(1,std::min((bw-8)/(maxx-minx+1),(target+(maxy-miny)/2)/(maxy-miny+1)));
+    struct Button { float x,y,w,h; unsigned key; const char* label; };
+    static constexpr unsigned hide_key=0x100;
+    TouchControls(){ set_window_points(667,375); }
+
+    // All physical distances below use logical points. Only the public hit boxes
+    // and SDL finger coordinates are normalized to the full drawable.
+    bool set_window_points(int w,int h,float left=0,float right=0){
+        if(w<=0 || h<=0 || (w==width_ && h==height_ && left==left_ && right==right_))return false;
+        width_=w; height_=h; left_=left; right_=right;
+        clear();
+        const bool tablet=h>=600, wide=w>=740 && !tablet;
+        const float scale=std::min({1.f,w/400.f,h/320.f});
+        const float step=(tablet?58.f:h<360?44.f:wide?50.f:46.f)*scale;
+        diameter_=3*step+8*scale;
+        radius_=diameter_/2+(tablet?16:wide?14:12)*scale;
+        const float margin=(tablet?36:wide?47:20)*scale;
+        const float l=std::max(margin,std::min(left+8,w*.13f));
+        const float r=w-std::max(margin,std::min(right+8,w*.13f));
+        const float bottom=std::min({h*.15f,(tablet?85:wide?56:52)*scale,
+                                     h-diameter_/2-radius_-137*scale});
+        cx_=l+diameter_/2; cy_=h-bottom-diameter_/2;
+        const float action=step+16*scale;
+        const float top=std::min(h*.09f+19*scale,cy_-radius_-113*scale);
+        auto place=[&](int i,float x,float y,float bw,float bh,unsigned key,const char* label){
+            layout_[i]={(x-bw/2)/w,(y-bh/2)/h,bw/w,bh/h,key,label};
+        };
+        place(0,cx_-step,cy_,step,step,37,"<");
+        place(1,cx_+step,cy_,step,step,39,">");
+        place(2,cx_,cy_-step,step,step,38,"^");
+        place(3,cx_,cy_+step,step,step,40,"v");
+        const float ax=r-action/2,ay=h-bottom-action/2;
+        place(4,ax,ay,action,action,32,"SPACE");
+        place(5,ax,ay-action-9*scale,action,action,202,"JUMP");
+        const float bw=78*scale,bh=44*scale;
+        place(6,r-bw/2,top,bw,bh,13,"ENTER");
+        place(7,l+bw/2,top,bw,bh,27,"ESC");
+        place(8,l+bw/2,top+45*scale,bw,bh,121,"DISPLAY");
+        place(9,l+bw/2,top+90*scale,bw,bh,hide_key,"HIDE");
+        return true;
     }
-#endif
-    int ox=x+(bw-(maxx-minx+1)*scale)/2,oy=y+(bh-(maxy-miny+1)*scale)/2;
-    visit([&](int i,int j){for(int dy=0;dy<scale;++dy)for(int dx=0;dx<scale;++dx){int px=ox+(i-minx)*scale+dx,py=oy+(j-miny)*scale+dy;if(px>=0&&px<w&&py>=0&&py<h)out[size_t(py)*w+px]=0xffeeeeeeu;}});
-   }
-  }return out;
- }
+
+    void controller(bool connected){
+        if(connected==connected_)return;
+        connected_=connected;
+        hidden_=false;
+        clear();
+    }
+    bool hidden()const{return hidden_;}
+    std::vector<Button> buttons()const{
+        if(hidden_)return {};
+        return {layout_.begin(),layout_.begin()+(connected_?10:9)};
+    }
+    void clear(){
+        fingers_.clear();
+        // Rotation, focus loss and controller changes cancel the rebound too.
+        direction_=previous_=0;
+        changed_=0;
+    }
+    void finger(int64_t id,float x,float y,bool down){
+        if(!down){fingers_.erase(id);return;}
+        if(fingers_.count(id)){move(id,x,y);return;}
+        // Consume the whole gesture on both transitions, including later motion.
+        if(hidden_ || (connected_ && contains(layout_[9],x,y))){
+            hidden_=!hidden_;
+            clear();
+            return;
+        }
+        const float dx=x*width_-cx_,dy=y*height_-cy_;
+        const bool pad=dx*dx+dy*dy<=radius_*radius_;
+        fingers_[id]={pad,0};
+        move(id,x,y);
+    }
+    void move(int64_t id,float x,float y){
+        auto it=fingers_.find(id);
+        if(it==fingers_.end() || hidden_)return;
+        auto& finger=it->second;
+        if(!finger.pad){
+            finger.key=0;
+            for(int i=4;i<9;++i)if(contains(layout_[i],x,y)){finger.key=layout_[i].key;break;}
+            return;
+        }
+        const float dx=x*width_-cx_,dy=y*height_-cy_;
+        const float dist=std::hypot(dx,dy);
+        if(dist<diameter_*.08f || dist>radius_+diameter_*.04f){finger.key=0;return;}
+        // Keep the previous sector near a diagonal to avoid jitter under a thumb.
+        const bool same=(finger.key==37&&dx<0)||(finger.key==39&&dx>0)||
+                        (finger.key==38&&dy<0)||(finger.key==40&&dy>0);
+        if(same && std::abs(std::abs(dx)-std::abs(dy))<diameter_*.045f)return;
+        finger.key=std::abs(dx)>std::abs(dy)?(dx<0?37:39):(dy<0?38:40);
+    }
+    bool held(unsigned key)const{
+        for(const auto& entry:fingers_)if(entry.second.key==key)return true;
+        return false;
+    }
+
+    // The low four bits select the arms. Brief intermediate poses give the
+    // rocker travel and rebound without changing the timing of game input.
+    uint32_t state_mask(uint32_t now=0){
+        unsigned mask=connected_?1u<<10:0;
+        for(int i=0;i<9;++i)if(held(layout_[i].key))mask|=1u<<i;
+        const unsigned direction=mask&15;
+        if(direction!=direction_){
+            previous_=direction_;direction_=direction;changed_=now;
+        }
+        unsigned age=now-changed_;
+        if(direction && age<32)mask|=1u<<11;
+        if(!direction && previous_ && age<90)
+            mask|=(previous_<<12)|((age<35?1u:2u)<<16);
+        return mask;
+    }
+
+    void paint(std::vector<uint32_t>& out,int w,int h,unsigned mask)const{
+        out.assign(size_t(w)*h,0);
+        if(hidden_)return;
+        TouchArt art(out,w,h);
+        art.rocker(cx_*w/width_,cy_*h/height_,diameter_*w/width_,mask);
+        for(int i=4;i<(connected_?10:9);++i){
+            auto b=layout_[i];
+            art.button((b.x+b.w/2)*w,(b.y+b.h/2)*h,b.w*w,b.h*h,i,mask&(1u<<i));
+        }
+    }
+    std::vector<uint32_t> pixels(int w=960,int h=540){
+        std::vector<uint32_t> out;
+        paint(out,w,h,state_mask());
+        return out;
+    }
+private:
+    struct Finger{bool pad;unsigned key;};
+    std::map<int64_t,Finger> fingers_;
+    std::array<Button,10> layout_{};
+    int width_=0,height_=0;
+    float left_=0,right_=0,cx_=0,cy_=0,radius_=0,diameter_=0;
+    bool connected_=false,hidden_=false;
+    unsigned previous_=0,direction_=0;
+    uint32_t changed_=0;
+    static bool contains(const Button& b,float x,float y){
+        return x>=b.x && x<b.x+b.w && y>=b.y && y<b.y+b.h;
+    }
 };
 }

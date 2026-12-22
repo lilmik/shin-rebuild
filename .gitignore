@@ -13,6 +13,7 @@ prod.keys
 title.keys
 /platforms/android/.gradle/
 /platforms/android/.cxx/
+/platforms/android/app/.cxx/
 /platforms/android/build/
 /platforms/android/app/build/
 /platforms/android/local.properties

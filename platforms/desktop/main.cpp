@@ -12,8 +12,8 @@
 #include <thread>
 #include <SDL.h>
 #include <SDL_mixer.h>
-#include "platform/touch_controls.hpp"
 #ifdef SHIN_MOBILE
+#include "platform/touch_controls.hpp"
 #include "platform/mobile_assets.hpp"
 #endif
 #define DR_FLAC_IMPLEMENTATION
@@ -192,8 +192,14 @@ display_height);shin::IndexedSurface frame(view.logical_width,view.logical_heigh
  std::vector<uint32_t>rgba(frame.pixels.size());startup_log("archive_and_texture_ready");shin::loading_task([&]{assets.preload_all_images();},loading_pump);startup_log("images_cached");
  auto dedication=std::make_unique<shin::DedicationSplash>((data_root/"overrides/dedication.rgba"));shin::IndexedSurface dedication_frame(display_width,display_height);bool dedication_active=false;
  int display_filter=0;unsigned filter_notice_until=0;
- SDL_GameController*controller=nullptr;for(int i=0;i<SDL_NumJoysticks();++i)if(SDL_IsGameController(i)){controller=SDL_GameControllerOpen(i);break;}bool trigger_held=false;shin::InputState input;shin::TouchControls touch;bool touch_filter_held=false,background=false;
+ SDL_GameController*controller=nullptr;for(int i=0;i<SDL_NumJoysticks();++i)if(SDL_IsGameController(i)){controller=SDL_GameControllerOpen(i);break;}bool trigger_held=false;shin::InputState input;bool background=false;
 #ifdef SHIN_MOBILE
+ shin::TouchControls touch;
+ bool touch_filter_held=false;
+ int points_w=0,points_h=0;
+#ifndef SHIN_IOS
+ int last_w=0,last_h=0;
+#endif
  uint32_t last_touch_mask=~uint32_t(0);
  std::vector<uint32_t>touch_pixels;
 #endif
@@ -209,7 +215,8 @@ display_height);shin::IndexedSurface frame(view.logical_width,view.logical_heigh
  while(!quit){frame.origin_x=view.origin_x;frame.origin_y=view.origin_y;uint64_t began=SDL_GetPerformanceCounter();bool filter_pressed=false,escape=false;SDL_Event event;
  while(SDL_PollEvent(&event)){
 #ifdef SHIN_MOBILE
- if(event.type==SDL_FINGERDOWN||event.type==SDL_FINGERMOTION||event.type==SDL_FINGERUP)touch.finger(event.tfinger.fingerId,event.tfinger.x,event.tfinger.y,event.type!=SDL_FINGERUP);
+ if(event.type==SDL_FINGERMOTION)touch.move(event.tfinger.fingerId,event.tfinger.x,event.tfinger.y);
+ if(event.type==SDL_FINGERDOWN||event.type==SDL_FINGERUP)touch.finger(event.tfinger.fingerId,event.tfinger.x,event.tfinger.y,event.type!=SDL_FINGERUP);
  if(event.type==SDL_APP_WILLENTERBACKGROUND){background=true;touch.clear();input.message(0x1c,0);Mix_Pause(-1);Mix_PauseMusic();}
  // 恢复前台时重置计时基准，避免把后台停留时间算成需要补跑的游戏帧。
  if(event.type==SDL_APP_DIDENTERFOREGROUND){background=false;touch.clear();update_clock.reset();Mix_Resume(-1);Mix_ResumeMusic();}
@@ -229,21 +236,41 @@ display_height);shin::IndexedSurface frame(view.logical_width,view.logical_heigh
  }
  if(controller&&!SDL_GameControllerGetAttached(controller)){SDL_GameControllerClose(controller);controller=nullptr;}
  if(background){SDL_Delay(20);continue;}
-#ifdef SHIN_IOS
- int points_w=0,points_h=0;
- SDL_GetWindowSize(w,&points_w,&points_h);
+#ifdef SHIN_MOBILE
+#ifdef SHIN_HARMONY
+ touch.controller(controller || SDL_GetHintBoolean("SHIN_OH_GAMEPAD",SDL_FALSE));
+#else
+ touch.controller(controller!=nullptr);
+#endif
  float safe_left=0,safe_right=0;
+#ifdef SHIN_IOS
+ SDL_GetWindowSize(w,&points_w,&points_h);
  ShinControlInsets(&safe_left,&safe_right);
- if(touch.set_window_points(points_w,points_h,safe_left,safe_right)){
-  last_touch_mask=~uint32_t(0);
-  startup_log("touch_points",(std::to_string(points_w)+"x"+std::to_string(points_h)).c_str());
+#else
+ int window_w=0,window_h=0;
+ SDL_GetWindowSize(w,&window_w,&window_h);
+ if(window_w>0 && window_h>0 && (window_w!=last_w || window_h!=last_h)){
+  last_w=window_w;last_h=window_h;
+  float dpi=0;
+  // Android uses pixels. Some SDL compatibility backends do not report DPI.
+  const bool has_dpi=SDL_GetDisplayDPI(SDL_GetWindowDisplayIndex(w),&dpi,nullptr,nullptr)==0 && dpi>=100 && dpi<=1000;
+  const float density=has_dpi?dpi/160.f:window_h/(window_w>window_h*1.65f?390.f:540.f);
+  points_h=std::clamp(int(window_h/density+.5f),320,1024);
+  points_w=int(double(points_h)*window_w/window_h+.5);
  }
 #endif
- touch.context(main_menu||option_menu||settings||selecting||intro||(level&&level->paused()));
+ if(touch.set_window_points(points_w,points_h,safe_left,safe_right))last_touch_mask=~uint32_t(0);
+ auto touch_held=[&](unsigned key){return touch.held(key);};
+#else
+ constexpr auto touch_held=[](unsigned){return false;};
+#endif
  auto keys=SDL_GetKeyboardState(nullptr);auto button=[&](SDL_GameControllerButton b){return controller&&SDL_GameControllerGetButton(controller,b);};auto axis=[&](SDL_GameControllerAxis a){return controller?SDL_GameControllerGetAxis(controller,a):0;};bool in_minigame=level&&level->subgame_active();bool menus=main_menu||option_menu||settings||selecting;
- bool mobile_jump=touch.held(202);bool flap_jump=mobile_jump&&level&&!menus&&!in_minigame&&level->player.at(0x5c)==10;
- auto key=[&](unsigned vk,bool held){held=held||(vk==38&&mobile_jump&&!flap_jump)||(vk==32&&flap_jump);input.message((held||touch.held(vk))?0x100:0x101,vk);};key(37,keys[SDL_SCANCODE_LEFT]||button(SDL_CONTROLLER_BUTTON_DPAD_LEFT)||axis(SDL_CONTROLLER_AXIS_LEFTX)<-16000);key(39,keys[SDL_SCANCODE_RIGHT]||button(SDL_CONTROLLER_BUTTON_DPAD_RIGHT)||axis(SDL_CONTROLLER_AXIS_LEFTX)>16000);key(38,keys[SDL_SCANCODE_UP]||button(SDL_CONTROLLER_BUTTON_DPAD_UP)||axis(SDL_CONTROLLER_AXIS_LEFTY)<-16000||(!menus&&!in_minigame&&button(SDL_CONTROLLER_BUTTON_B)));key(40,keys[SDL_SCANCODE_DOWN]||button(SDL_CONTROLLER_BUTTON_DPAD_DOWN)||axis(SDL_CONTROLLER_AXIS_LEFTY)>16000);key(32,keys[SDL_SCANCODE_SPACE]||button(SDL_CONTROLLER_BUTTON_Y)||((intro||in_minigame)&&button(SDL_CONTROLLER_BUTTON_A)));key(13,keys[SDL_SCANCODE_RETURN]||button(SDL_CONTROLLER_BUTTON_START)||(menus&&button(SDL_CONTROLLER_BUTTON_A)));key(27,keys[SDL_SCANCODE_ESCAPE]);for(unsigned k=112;k<=116;++k)key(k,false);key(117,keys[SDL_SCANCODE_F6]||(in_minigame&&button(SDL_CONTROLLER_BUTTON_X)));input.active=(SDL_GetWindowFlags(w)&SDL_WINDOW_INPUT_FOCUS)!=0;
- escape=escape||touch.held(27);bool tf=touch.held(121);if(tf&&!touch_filter_held)filter_pressed=true;touch_filter_held=tf;
+ bool mobile_jump=touch_held(202);bool flap_jump=mobile_jump&&level&&!menus&&!in_minigame&&level->player.at(0x5c)==10;
+ auto key=[&](unsigned vk,bool held){held=held||(vk==38&&mobile_jump&&!flap_jump)||(vk==32&&flap_jump);input.message((held||touch_held(vk))?0x100:0x101,vk);};key(37,keys[SDL_SCANCODE_LEFT]||button(SDL_CONTROLLER_BUTTON_DPAD_LEFT)||axis(SDL_CONTROLLER_AXIS_LEFTX)<-16000);key(39,keys[SDL_SCANCODE_RIGHT]||button(SDL_CONTROLLER_BUTTON_DPAD_RIGHT)||axis(SDL_CONTROLLER_AXIS_LEFTX)>16000);key(38,keys[SDL_SCANCODE_UP]||button(SDL_CONTROLLER_BUTTON_DPAD_UP)||axis(SDL_CONTROLLER_AXIS_LEFTY)<-16000||(!menus&&!in_minigame&&button(SDL_CONTROLLER_BUTTON_B)));key(40,keys[SDL_SCANCODE_DOWN]||button(SDL_CONTROLLER_BUTTON_DPAD_DOWN)||axis(SDL_CONTROLLER_AXIS_LEFTY)>16000);key(32,keys[SDL_SCANCODE_SPACE]||button(SDL_CONTROLLER_BUTTON_Y)||((intro||in_minigame)&&button(SDL_CONTROLLER_BUTTON_A)));key(13,keys[SDL_SCANCODE_RETURN]||button(SDL_CONTROLLER_BUTTON_START)||(menus&&button(SDL_CONTROLLER_BUTTON_A)));key(27,keys[SDL_SCANCODE_ESCAPE]);for(unsigned k=112;k<=116;++k)key(k,false);key(117,keys[SDL_SCANCODE_F6]||(in_minigame&&button(SDL_CONTROLLER_BUTTON_X)));input.active=(SDL_GetWindowFlags(w)&SDL_WINDOW_INPUT_FOCUS)!=0;
+#ifdef SHIN_MOBILE
+ escape=escape||touch.held(27);
+ bool tf=touch.held(121);if(tf&&!touch_filter_held)filter_pressed=true;touch_filter_held=tf;
+#endif
  bool trigger=axis(SDL_CONTROLLER_AXIS_TRIGGERRIGHT)>16000;if(filter_pressed||(trigger&&!trigger_held)){display_filter=(display_filter+1)%3;filter_notice_until=SDL_GetTicks()+2500;}trigger_held=trigger;if(starting)escape=false;else if(escape&&!main_menu&&!option_menu&&!settings&&!selecting){intro.reset();standalone_bonus=false;
 #ifdef SHIN_MOBILE
  selecting=true;main_menu=false;select=shin::StageSelect(progress.stages,progress.bonus);palette=assets.palette("shin.pal");audio.music(3);
@@ -305,19 +332,18 @@ display_height);shin::IndexedSurface frame(view.logical_width,view.logical_heigh
  if(dedication_active)gpu->draw(dedication_frame.border_rgb.data(),dedication_frame.width,dedication_frame.height,game_w,output_h,0,notice,game_x);
  else {for(size_t i=0;i<rgba.size();++i)rgba[i]=frame.border_rgb.empty()?0xff000000u|palette[frame.pixels[i]]:frame.border_rgb[i]?frame.border_rgb[i]:0xff000000u|palette[frame.pixels[i]];gpu->draw(rgba.data(),frame.width,frame.height,game_w,output_h,display_filter,notice,game_x);}
 #ifdef SHIN_MOBILE
- // 虚拟按键使用独立的 960 像素宽贴图，高度按屏幕比例换算。
- // 按键状态和贴图尺寸都没变时，直接复用已上传的纹理。
- int touch_w=960;
-#ifdef SHIN_IOS
- // Keep compact labels readable even on a full-size tablet.
- if(touch.compact_controls())touch_w=std::min(1920,points_w*3/2);
-#endif
- auto mask=touch.state_mask();bool touch_changed=mask!=last_touch_mask;
- int touch_h=std::max(1,int(1LL*touch_w*output_h/std::max(1,output_w)));
- if(touch_changed||touch_pixels.size()!=size_t(touch_w)*touch_h){
-  touch_changed=true;touch_pixels=touch.pixels(touch_w,touch_h);last_touch_mask=mask;
+ // A hidden overlay costs no texture uploads or draw calls.
+ if(!touch.hidden() && output_w>0 && output_h>0){
+  const int touch_w=std::clamp(points_w*2,960,1920);
+  const int touch_h=std::clamp(int(1LL*touch_w*output_h/output_w),1,2048);
+  const auto mask=touch.state_mask(SDL_GetTicks());
+  const bool changed=mask!=last_touch_mask || touch_pixels.size()!=size_t(touch_w)*touch_h;
+  if(changed){
+   touch.paint(touch_pixels,touch_w,touch_h,mask);
+   last_touch_mask=mask;
+  }
+  gpu->overlay(touch_pixels.data(),touch_w,touch_h,output_w,output_h,changed);
  }
- gpu->overlay(touch_pixels.data(),touch_w,touch_h,output_w,output_h,touch_changed);
 #endif
  SDL_GL_SwapWindow(w);++tick;if(limit>0&&tick>=unsigned(limit))quit=true;
 

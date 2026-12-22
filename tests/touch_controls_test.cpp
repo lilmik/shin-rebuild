@@ -1,36 +1,55 @@
 #include "platform/touch_controls.hpp"
 #include <cassert>
+
 int main(){
- shin::TouchControls t;
- assert(t.buttons().size()==9);
- t.finger(1,.05f,.72f,true);
- t.finger(2,.93f,.82f,true);
- assert(t.held(37)&&t.held(32));
- t.clear();
- t.finger(1,.93f,.15f,true);
- assert(t.held(13));
- t.clear();
- t.finger(1,.05f,.08f,true);
- assert(t.held(27));
- t.clear();
- t.finger(1,.05f,.23f,true);
- assert(t.held(121));
- // The right arrow occupies 20% through 29% of the full width.
- const auto buttons=t.buttons();
- for(int h:{540,960*1236/2232,960*1320/2232}){
-  auto pixels=t.pixels(960,h);
-  for(int y=0;y<h;++y){
-   for(int x=0;x<960;++x){
-    bool covered=false;
-    for(const auto& b:buttons){
-     int left=int(b.x*960),top=int(b.y*h);
-     if(x>=left && x<left+int(b.w*960) && y>=top && y<top+int(b.h*h)){
-      covered=true;
-      break;
-     }
-    }
-    assert((pixels[y*960+x]!=0)==covered);
-   }
-  }
- }
+    shin::TouchControls t;
+    auto keys=t.buttons();
+    assert(keys.size()==9);
+    auto press=[&](int id,int index){
+        auto b=keys.at(index);
+        t.finger(id,b.x+b.w/2,b.y+b.h/2,true);
+    };
+    press(1,0);press(2,5);
+    assert(t.held(37)&&t.held(202)&&!t.held(32));
+    press(3,5);
+    t.finger(2,0,0,false);
+    assert(t.held(202));
+    const auto start=t.state_mask(100);
+    const auto down=t.state_mask(150);
+    assert(start!=down && t.state_mask(250)==down);
+    t.finger(1,0,0,false);
+    assert(!t.held(37)&&t.held(202));
+    assert(t.state_mask(260)!=t.state_mask(310));
+    assert(t.state_mask(360)==(1u<<5));
+    t.clear();
+
+    // An ordinary touch or a slide across DISPLAY must never hide the controls.
+    t.finger(4,59.f/667,143.f/375,true);
+    assert(!t.hidden());
+    t.controller(true);
+    keys=t.buttons();
+    assert(keys.size()==10 && keys[9].key==shin::TouchControls::hide_key);
+    assert(keys[9].y>=keys[8].y+keys[8].h);
+    press(1,8);
+    assert(t.held(121));
+    t.move(1,keys[9].x+.01f,keys[9].y+.01f);
+    assert(!t.hidden()&&!t.held(121));
+    press(2,4);press(3,9);
+    assert(t.hidden() && t.buttons().empty() && !t.held(32));
+    auto blank=t.pixels();
+    assert(std::all_of(blank.begin(),blank.end(),[](auto p){return p==0;}));
+    t.move(3,.1f,.1f);t.finger(3,0,0,false);
+    assert(t.hidden());
+    press(4,5);
+    assert(!t.hidden()&&!t.held(202));
+    t.move(4,keys[4].x+.01f,keys[4].y+.01f);
+    assert(!t.held(32));
+    t.finger(4,0,0,false);
+    press(4,5);
+    assert(t.held(202));
+    press(5,9);
+    t.controller(false);
+    assert(!t.hidden() && !t.held(202) && t.buttons().size()==9);
+    press(6,4);
+    assert(t.held(32)&&!t.held(13));
 }
