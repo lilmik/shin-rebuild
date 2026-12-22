@@ -101,8 +101,10 @@ int shin_mobile_run(int argc,char**argv){
 #else
 int main(int argc,char**argv){
 #endif
-#ifdef SHIN_IOS
+#if defined(SHIN_IOS) || defined(__ANDROID__)
  SDL_SetHint(SDL_HINT_ORIENTATIONS,"LandscapeLeft LandscapeRight");
+#endif
+#ifdef SHIN_IOS
  SDL_SetHint(SDL_HINT_IOS_HIDE_HOME_INDICATOR,"2");
 #endif
  SDL_SetMainReady();bool windowed=false,fresh=false,verify=false;int initial_stage=-1,boss_stage=-1,limit=0;std::string initial_scene="splash";
