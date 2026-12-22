@@ -6,6 +6,7 @@
 #include "game/options.hpp"
 #include "game/settings.hpp"
 #include "game/progress_save.hpp"
+#include "game/cheat_menu.hpp"
 #include "core/update_clock.hpp"
 #include "video.hpp"
 #include "audio.hpp"
@@ -35,6 +36,7 @@ struct Game {
     shin::IndexedSurface frame{800,480};
     ctr::Palette palette=assets.palette("ss.pal");
     shin::ProgressSave progress;
+    shin::CheatMenu cheats;
     shin::SplashSequence logos;
     shin::MainMenu menu{0};
     shin::StageSelect select{1,{}};
@@ -50,6 +52,12 @@ struct Game {
     std::vector<shin::MenuDraw> previousDraws;
     unsigned noiseTime=0,noiseFrame=0;
     int scroll=0,lastPanel=-1;
+
+    unsigned gameTime(){return cheats.game_time(millis());}
+    bool cheatAvailable()const{
+        if(scene==Scene::menu||scene==Scene::select)return true;
+        return scene==Scene::play&&level&&!bonus&&level->player_control_available();
+    }
 
     Game(){
         progress.load(savePath);
@@ -76,7 +84,7 @@ struct Game {
     }
     void mainMenu(){
         reset(Scene::menu);
-        menu=shin::MainMenu(millis());
+        menu=shin::MainMenu(gameTime());
         palette=assets.palette(shin::MainMenu::palette());
         audio.music(2);
     }
@@ -93,7 +101,7 @@ struct Game {
         palette=assets.palette("shin.pal");
         level=std::make_unique<shin::LevelRuntime>(assets,archive,n);
         level->unlock_bonus=[this](int i){if(!bonus&&progress.unlock(i))save();};
-        level->clock_ms=millis;
+        level->clock_ms=[this](){return gameTime();};
         level->play_sound_file=[this](auto& f){audio.sound(f);};
         level->play_sound_loop=[this](auto& f){audio.sound(f,true);};
         level->stop_sound_file=[this](auto& f){audio.stop_file(f);};
@@ -156,19 +164,18 @@ struct Game {
         bool mini=level&&level->subgame_active();
         bool active=scene==Scene::play&&!mini&&!level->paused()&&!level->game_over();
         bool jump=active&&(held&KEY_B);
-        bool flap=jump&&level->player.at(0x5c)==10;
         bool escape=(down&KEY_SELECT)||(!level&&(down&KEY_B));
         bool left=held&KEY_LEFT,right=held&KEY_RIGHT,up=held&KEY_UP,dn=held&KEY_DOWN;
-        bool space=(held&KEY_Y)||flap||((mini||intro||(level&&level->game_over()))&&(held&KEY_A));
+        bool space=(held&KEY_Y)||((mini||intro||(level&&level->game_over()))&&(held&KEY_A));
         bool enter=(held&KEY_START)||((!level||level->paused()||level->cinematic_active())&&(held&KEY_A));
         auto key=[&](unsigned k,bool pressed){input.message(pressed?0x100:0x101,k);};
-        key(37,left); key(39,right); key(38,up||(jump&&!flap)); key(40,dn);
+        key(37,left); key(39,right); key(38,up||jump); key(40,dn);
         key(32,space); key(13,enter); key(117,mini&&(held&KEY_X));
         if(level&&escape){selectMenu();return;}
         switch(scene){
         case Scene::logo:{
             auto f=logos.update();
-            if(f.transition){mainMenu();draw(menu.update(millis(),{}).draws);break;}
+            if(f.transition){mainMenu();draw(menu.update(gameTime(),{}).draws);break;}
             if(f.palette_phase>=0)palette=assets.palette(f.palette_phase?"rw.pal":"ss.pal");
             if(shownLogo!=f.image_phase){
                 shownLogo=f.image_phase;
@@ -179,7 +186,7 @@ struct Game {
         }
         case Scene::menu:{
             if(escape){mainMenu();break;}
-            auto f=menu.update(millis(),{up,dn,enter});
+            auto f=menu.update(gameTime(),{up,dn,enter});
             draw(f.draws);
             shin::dispatch_menu_audio(f,[&](unsigned t,bool r){audio.music(t,r);},
                 [&](){audio.stop_music();},[&](auto& file){audio.sound(file);});
@@ -219,7 +226,7 @@ struct Game {
             break;
         }
         case Scene::select:{
-            if(millis()-noiseTime>=100){noiseTime=millis();++noiseFrame;}
+            if(gameTime()-noiseTime>=100){noiseTime=gameTime();++noiseFrame;}
             draw(select.draw(noiseFrame));
             auto f=select.update({left,right,up,dn,space,enter,escape});
             if(f.action==shin::SelectResult::main_menu)mainMenu();
@@ -228,7 +235,7 @@ struct Game {
             break;
         }
         case Scene::intro:{
-            auto f=intro->update(millis(),space);
+            auto f=intro->update(gameTime(),space);
             draw(f.draws);
             for(auto id:f.stop_sounds)audio.stop(id);
             for(auto id:f.sounds)audio.original(id);
@@ -245,6 +252,8 @@ struct Game {
     void panel(){
         int state=int(scene)+16*smooth+32*saveFailed;
         if(level)state+=64*(1+level->stage_index())+512*level->subgame_active()+1024*level->paused();
+        if(cheatAvailable())state+=2048;
+        if(cheats.open())state+=4096;
         if(state==lastPanel)return;
         dirty=true;
         lastPanel=state;
@@ -252,12 +261,16 @@ struct Game {
         printf("\x1b[3;3H\x1b[36mSHIN  /  REBUILD\x1b[0m");
         if(level)printf("\x1b[3;29HSTAGE %d",level->stage_index()+1);
         printf("\x1b[5;3H------------------------------------\n\n");
-        if(intro)printf("   A / Y      Skip intro\n");
+        if(cheats.open())printf("   D-PAD      Choose / Adjust\n\n   A          Confirm\n\n   B / L      Back\n");
+        else if(intro)printf("   A / Y      Skip intro\n");
         else if(level&&level->subgame_active())printf("   D-PAD      Move / Flags\n\n   A / Y      Action\n\n   X          Leave minigame\n");
         else if(level&&level->paused())printf("   UP / DOWN  Choose item\n\n   A / START  Resume\n");
         else if(level)printf("   D-PAD      Move\n\n   B          Jump / Flap\n\n   Y          Space / Action\n\n   START      Items / Dialogue\n");
         else printf("   D-PAD      Navigate\n\n   A / START  Confirm\n\n   B          Back\n\n   Y          Stage / Minigame\n");
-        printf("\x1b[17;3HSELECT     Back\x1b[19;3HR          Filter: %s",smooth?"Smooth":"Pixel");
+        if(!cheats.open()){
+            printf("\x1b[17;3HSELECT     Back\x1b[19;3HR          Filter: %s",smooth?"Smooth":"Pixel");
+            if(cheatAvailable())printf("\x1b[21;3HL          Cheats");
+        }
         printf("\x1b[23;3H------------------------------------");
         if(!audio.enabled())printf("\x1b[25;3HAudio unavailable (OpenDSP)");
         if(saveFailed)printf("\x1b[27;3HSave failed - check SD card");
@@ -269,8 +282,29 @@ struct Game {
         while(!quit&&aptMainLoop()){
             hidScanInput();
             pending|=hidKeysDown();
-            if((pending&KEY_R)&&!(level&&level->paused())){smooth=!smooth;dirty=true;pending&=~KEY_R;}
             auto held=hidKeysHeld();
+            const bool available=cheatAvailable();
+            const auto key=[&](u32 mask){return ((held|pending)&mask)!=0;};
+            const shin::CheatInput controls{key(KEY_L),key(KEY_UP),key(KEY_DOWN),
+                key(KEY_LEFT),key(KEY_RIGHT),key(KEY_A),key(KEY_B)};
+            if(cheats.update(controls,available,available&&scene==Scene::play?level.get():nullptr,
+                              progress,scene==Scene::select?&select:nullptr,millis()))save();
+            if(cheats.blocking()){
+                // Do not replay elapsed game ticks or forward A/B into the scene.
+                clock.reset();
+                input={};
+                if(pending)dirty=true;
+                pending=0;
+                audio.pump(false);
+                panel();
+                if(dirty){
+                    ctr::present(cheats.display(frame,palette),palette,screen(),smooth);
+                    flip();
+                    dirty=false;
+                }else gspWaitForVBlank();
+                continue;
+            }
+            if((pending&KEY_R)&&!(level&&level->paused())){smooth=!smooth;dirty=true;pending&=~KEY_R;}
             auto interval=shin::UpdateClock::display_ns;
             if(scene==Scene::play&&!level->paused()&&!level->game_over()&&speed.speed_value!=16)
                 interval=int64_t(std::clamp(speed.speed_value,1,209))*1000000;

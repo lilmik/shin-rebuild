@@ -4,7 +4,7 @@
 int main(){
     shin::TouchControls t;
     auto keys=t.buttons();
-    assert(keys.size()==9);
+    assert(keys.size()==10);
     auto press=[&](int id,int index){
         auto b=keys.at(index);
         t.finger(id,b.x+b.w/2,b.y+b.h/2,true);
@@ -23,33 +23,37 @@ int main(){
     assert(t.state_mask(360)==(1u<<5));
     t.clear();
 
-    // An ordinary touch or a slide across DISPLAY must never hide the controls.
-    t.finger(4,59.f/667,143.f/375,true);
-    assert(!t.hidden());
-    t.controller(true);
-    keys=t.buttons();
-    assert(keys.size()==10 && keys[9].key==shin::TouchControls::hide_key);
+    assert(keys[9].key==shin::TouchControls::hide_key);
     assert(keys[9].y>=keys[8].y+keys[8].h);
     press(1,8);
     assert(t.held(121));
     t.move(1,keys[9].x+.01f,keys[9].y+.01f);
     assert(!t.hidden()&&!t.held(121));
-    press(2,4);press(3,9);
-    assert(t.hidden() && t.buttons().empty() && !t.held(32));
+    t.clear();
+    press(2,1);
+    press(3,9);
+    assert(t.hidden() && t.held(39) && !t.held(shin::TouchControls::hide_key));
     auto blank=t.pixels();
     assert(std::all_of(blank.begin(),blank.end(),[](auto p){return p==0;}));
-    t.move(3,.1f,.1f);t.finger(3,0,0,false);
-    assert(t.hidden());
-    press(4,5);
-    assert(!t.hidden()&&!t.held(202));
-    t.move(4,keys[4].x+.01f,keys[4].y+.01f);
+    t.move(3,keys[4].x+.01f,keys[4].y+.01f);
     assert(!t.held(32));
-    t.finger(4,0,0,false);
+    t.finger(3,0,0,false);
     press(4,5);
-    assert(t.held(202));
-    press(5,9);
-    t.controller(false);
-    assert(!t.hidden() && !t.held(202) && t.buttons().size()==9);
-    press(6,4);
-    assert(t.held(32)&&!t.held(13));
+    assert(t.hidden() && t.held(202) && t.held(39));
+    t.move(2,keys[0].x+keys[0].w/2,keys[0].y+keys[0].h/2);
+    assert(t.held(37)&&!t.held(39));
+    t.finger(4,0,0,false);
+    t.finger(2,0,0,false);
+    t.clear();
+    assert(t.hidden() && t.buttons().size()==10);
+    for(int i=0;i<9;++i){
+        press(6,i);
+        assert(t.hidden() && t.held(keys[i].key));
+        t.finger(6,0,0,false);
+    }
+    t.finger(7,.5f,.5f,true);
+    assert(t.hidden());
+    press(8,4);
+    press(9,9);
+    assert(!t.hidden() && t.held(32));
 }

@@ -5,7 +5,6 @@
 
 int main(){
     shin::TouchControls t;
-    t.controller(true);
     for(auto [w,h]:{std::pair{568,320},std::pair{667,375},std::pair{844,390},
                      std::pair{896,414},std::pair{678,466},std::pair{951,669},
                      std::pair{1024,768},std::pair{1180,820},std::pair{1366,1024}}){

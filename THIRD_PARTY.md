@@ -36,3 +36,14 @@ Only rendered words ship with the game. To regenerate them, save
 [Jersey25-Regular.ttf](https://raw.githubusercontent.com/google/fonts/main/ofl/jersey25/Jersey25-Regular.ttf)
 in `build/touch/` and follow the commands in `tools/touch_labels.mm`.
 The source font SHA-256 is `4d4acdd89a748e9548041a3046d95536c500e1a7be9197c6aeef7d980f79d370`.
+
+## Cheat menu labels
+
+The fixed Chinese labels in `src/graphics/cheat_labels.hpp` were rendered
+with [ZCOOL KuaiLe Regular](https://github.com/google/fonts/tree/main/ofl/zcoolkuaile),
+Copyright 2018 The ZCOOL KuaiLe Project Authors (https://github.com/googlefonts/zcool-kuaile),
+licensed under the [SIL Open Font License 1.1](https://github.com/google/fonts/blob/main/ofl/zcoolkuaile/OFL.txt).
+Only the rendered labels ship with the game. To regenerate them, save
+[ZCOOLKuaiLe-Regular.ttf](https://raw.githubusercontent.com/google/fonts/main/ofl/zcoolkuaile/ZCOOLKuaiLe-Regular.ttf)
+in `build/cheats/` and follow the commands in `tools/cheat_labels.mm` on macOS.
+The source font SHA-256 is `812a6fc1fe54b6d73a419245c32dfeba8aa33104d5be90d1cf6af082007cb71d`.

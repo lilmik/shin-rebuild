@@ -21,6 +21,7 @@
 #include "platform/flac_wav_stream.hpp"
 #include "assets/asset_store.hpp"
 #include "game/level_runtime.hpp"
+#include "cheat_controls.hpp"
 #include "game/stage_intro.hpp"
 #include "game/stage_select.hpp"
 #include "game/menu.hpp"
@@ -193,6 +194,13 @@ display_width,
 display_height);shin::IndexedSurface frame(view.logical_width,view.logical_height);frame.origin_x=view.origin_x;frame.origin_y=view.origin_y;auto palette=assets.palette("shin.pal");
  std::vector<uint32_t>rgba(frame.pixels.size());startup_log("archive_and_texture_ready");shin::loading_task([&]{assets.preload_all_images();},loading_pump);startup_log("images_cached");
  auto dedication=std::make_unique<shin::DedicationSplash>((data_root/"overrides/dedication.rgba"));shin::IndexedSurface dedication_frame(display_width,display_height);bool dedication_active=false;
+#ifdef __ANDROID__
+ // Some GLES drivers compile a shader variant only on its first draw.
+ // Exercise xBRZ before starting the clock, without presenting the warm-up.
+ const uint32_t probe[16]={};
+ gpu->draw(probe,4,4,8,8,2);
+#endif
+ int music_volume=96;
  int display_filter=0;unsigned filter_notice_until=0;
  SDL_GameController*controller=nullptr;for(int i=0;i<SDL_NumJoysticks();++i)if(SDL_IsGameController(i)){controller=SDL_GameControllerOpen(i);break;}bool trigger_held=false;shin::InputState input;bool background=false;
 #ifdef SHIN_MOBILE
@@ -202,21 +210,48 @@ display_height);shin::IndexedSurface frame(view.logical_width,view.logical_heigh
 #ifndef SHIN_IOS
  int last_w=0,last_h=0;
 #endif
+ int atlas_w=0,atlas_h=0;
  uint32_t last_touch_mask=~uint32_t(0);
  std::vector<uint32_t>touch_pixels;
 #endif
+ shin::CheatMenu cheats;
+ shin::desktop::CheatControls cheat_controls;
+ auto game_time=[&](){return cheats.game_time(SDL_GetTicks());};
  std::unique_ptr<shin::LevelRuntime>level;std::unique_ptr<shin::StageIntro>intro;unsigned stage=0;shin::SplashSequence splash;bool starting=true;bool standalone_bonus=false,quit=false,selecting=false,main_menu=true,option_menu=false;shin::MainMenu menu(SDL_GetTicks());shin::OptionMenu options;shin::SpeedConfig speed;int scrolling=0;std::unique_ptr<shin::SettingsMenu> settings;const std::filesystem::path progress_path=(save_root/"progress.dat");shin::desktop::SessionProgress progress(progress_path,fresh);shin::StageSelect select(progress.stages,progress.bonus);
  bool save_pending=false;auto save_progress=[&]{std::string error;save_pending=!progress.persist(error);if(save_pending)startup_log("SAVE_WARNING",error.c_str());};
  startup_log("progress_and_menu_ready");
  auto start=[&](unsigned n){shin::loading_task([&]{audio.prepare_music(n+4);},loading_pump);startup_log("level_music_cached");startup_log("level_create_begin");standalone_bonus=false;selecting=false;palette=assets.palette("shin.pal");stage=n;level=shin::loading_task([&]{return std::make_unique<shin::LevelRuntime>(assets,(data_root/"RESOURCE.RES").string(),int(n));},loading_pump);startup_log("level_created");intro.reset();if(n<=6)intro=std::make_unique<shin::StageIntro>(n,true);
  level->unlock_bonus=[&](int i){if(!standalone_bonus&&progress.unlock(i))save_progress();};
- level->clock_ms=[](){return SDL_GetTicks();};level->play_sound_file=[&](const std::string&f){audio.sound(f);};level->play_sound_loop=[&](const std::string&f){audio.sound(f,true);};level->stop_sound_file=[&](const std::string&f){audio.stop_file(f);};level->original_sound=[&](unsigned id){return audio.original(id);};level->play_music=[&](unsigned t){audio.music(t);};level->stop_music=[&]{audio.stop_music();};level->change_palette=[&](const char*p){palette=assets.palette(p);};audio.music(n+4);};
+ level->clock_ms=game_time;level->play_sound_file=[&](const std::string&f){audio.sound(f);};level->play_sound_loop=[&](const std::string&f){audio.sound(f,true);};level->stop_sound_file=[&](const std::string&f){audio.stop_file(f);};level->original_sound=[&](unsigned id){return audio.original(id);};level->play_music=[&](unsigned t){audio.music(t);};level->stop_music=[&]{audio.stop_music();};level->change_palette=[&](const char*p){palette=assets.palette(p);};audio.music(n+4);};
  palette=assets.palette("ss.pal");unsigned tick=0;shin::UpdateClock update_clock;const auto clock_start=SDL_GetPerformanceCounter();
- auto back_menu=[&](){frame=shin::IndexedSurface(view.logical_width,view.logical_height);frame.origin_x=view.origin_x;frame.origin_y=view.origin_y;main_menu=true;selecting=false;option_menu=false;settings.reset();intro.reset();menu=shin::MainMenu(SDL_GetTicks());palette=assets.palette(shin::MainMenu::palette());audio.music(2);};
+ auto back_menu=[&](){frame=shin::IndexedSurface(view.logical_width,view.logical_height);frame.origin_x=view.origin_x;frame.origin_y=view.origin_y;main_menu=true;selecting=false;option_menu=false;settings.reset();intro.reset();menu=shin::MainMenu(game_time());palette=assets.palette(shin::MainMenu::palette());audio.music(2);};
  if(initial_scene=="menu"){starting=false;back_menu();}if(initial_stage>=0||boss_stage>=0){starting=false;main_menu=false;start(unsigned(boss_stage>=0?boss_stage:initial_stage));if(boss_stage>=0){intro.reset();level->debug_boss_entry(10);}}
  while(!quit){frame.origin_x=view.origin_x;frame.origin_y=view.origin_y;uint64_t began=SDL_GetPerformanceCounter();bool filter_pressed=false,escape=false;SDL_Event event;
+ const bool playing=!starting&&!main_menu&&!option_menu&&!selecting&&!settings&&!intro&&
+                    !standalone_bonus&&level&&level->player_control_available();
+ const bool can_open=!starting&&(main_menu||selecting||playing);
+ // A tap can begin and end during a single SDL poll. Feed transitions in
+ // order, keeping a closing menu modal until at least the next frame.
+ bool closing=false;
+ auto update_cheats=[&](const shin::CheatInput& controls){
+  if(closing)return;
+  if(cheats.update(controls,can_open,playing?level.get():nullptr,progress,selecting?&select:nullptr,SDL_GetTicks()))
+   save_progress();
+  closing=!cheats.open()&&cheats.blocking();
+ };
  while(SDL_PollEvent(&event)){
 #ifdef SHIN_MOBILE
+ if(event.type==SDL_FINGERDOWN){
+  // SDL reports normalized window coordinates. Match the viewport used by draw().
+  int dw=0,dh=0;
+  SDL_GL_GetDrawableSize(w,&dw,&dh);
+  if(dw>0 && dh>0){
+   const float scale=std::min(float(dw)/frame.width,float(dh)/frame.height);
+   const float x=(event.tfinger.x-.5f)*dw/scale+frame.width*.5f;
+   const float y=(event.tfinger.y-.5f)*dh/scale+frame.height*.5f;
+   if(cheats.touch_down(x,y,frame.width,frame.height,can_open))continue;
+  }
+ }
  if(event.type==SDL_FINGERMOTION)touch.move(event.tfinger.fingerId,event.tfinger.x,event.tfinger.y);
  if(event.type==SDL_FINGERDOWN||event.type==SDL_FINGERUP)touch.finger(event.tfinger.fingerId,event.tfinger.x,event.tfinger.y,event.type!=SDL_FINGERUP);
  if(event.type==SDL_APP_WILLENTERBACKGROUND){background=true;touch.clear();input.message(0x1c,0);Mix_Pause(-1);Mix_PauseMusic();}
@@ -235,15 +270,13 @@ display_height);shin::IndexedSurface frame(view.logical_width,view.logical_heigh
   if(event.key.keysym.sym==SDLK_ESCAPE)escape=true;
  }
  if(event.type==SDL_CONTROLLERDEVICEADDED&&!controller)controller=SDL_GameControllerOpen(event.cdevice.which);
+ if((event.type==SDL_CONTROLLERBUTTONDOWN||event.type==SDL_CONTROLLERBUTTONUP)&&
+    (!controller||event.cbutton.which!=SDL_JoystickInstanceID(SDL_GameControllerGetJoystick(controller))))continue;
+ if(!background&&cheat_controls.event(event))update_cheats(cheat_controls.held());
  }
  if(controller&&!SDL_GameControllerGetAttached(controller)){SDL_GameControllerClose(controller);controller=nullptr;}
  if(background){SDL_Delay(20);continue;}
 #ifdef SHIN_MOBILE
-#ifdef SHIN_HARMONY
- touch.controller(controller || SDL_GetHintBoolean("SHIN_OH_GAMEPAD",SDL_FALSE));
-#else
- touch.controller(controller!=nullptr);
-#endif
  float safe_left=0,safe_right=0;
 #ifdef SHIN_IOS
  SDL_GetWindowSize(w,&points_w,&points_h);
@@ -267,13 +300,23 @@ display_height);shin::IndexedSurface frame(view.logical_width,view.logical_heigh
  constexpr auto touch_held=[](unsigned){return false;};
 #endif
  auto keys=SDL_GetKeyboardState(nullptr);auto button=[&](SDL_GameControllerButton b){return controller&&SDL_GameControllerGetButton(controller,b);};auto axis=[&](SDL_GameControllerAxis a){return controller?SDL_GameControllerGetAxis(controller,a):0;};bool in_minigame=level&&level->subgame_active();bool menus=main_menu||option_menu||settings||selecting;
- bool mobile_jump=touch_held(202);bool flap_jump=mobile_jump&&level&&!menus&&!in_minigame&&level->player.at(0x5c)==10;
- auto key=[&](unsigned vk,bool held){held=held||(vk==38&&mobile_jump&&!flap_jump)||(vk==32&&flap_jump);input.message((held||touch_held(vk))?0x100:0x101,vk);};key(37,keys[SDL_SCANCODE_LEFT]||button(SDL_CONTROLLER_BUTTON_DPAD_LEFT)||axis(SDL_CONTROLLER_AXIS_LEFTX)<-16000);key(39,keys[SDL_SCANCODE_RIGHT]||button(SDL_CONTROLLER_BUTTON_DPAD_RIGHT)||axis(SDL_CONTROLLER_AXIS_LEFTX)>16000);key(38,keys[SDL_SCANCODE_UP]||button(SDL_CONTROLLER_BUTTON_DPAD_UP)||axis(SDL_CONTROLLER_AXIS_LEFTY)<-16000||(!menus&&!in_minigame&&button(SDL_CONTROLLER_BUTTON_B)));key(40,keys[SDL_SCANCODE_DOWN]||button(SDL_CONTROLLER_BUTTON_DPAD_DOWN)||axis(SDL_CONTROLLER_AXIS_LEFTY)>16000);key(32,keys[SDL_SCANCODE_SPACE]||button(SDL_CONTROLLER_BUTTON_Y)||((intro||in_minigame)&&button(SDL_CONTROLLER_BUTTON_A)));key(13,keys[SDL_SCANCODE_RETURN]||button(SDL_CONTROLLER_BUTTON_START)||(menus&&button(SDL_CONTROLLER_BUTTON_A)));key(27,keys[SDL_SCANCODE_ESCAPE]);for(unsigned k=112;k<=116;++k)key(k,false);key(117,keys[SDL_SCANCODE_F6]||(in_minigame&&button(SDL_CONTROLLER_BUTTON_X)));input.active=(SDL_GetWindowFlags(w)&SDL_WINDOW_INPUT_FOCUS)!=0;
+ update_cheats(cheat_controls.sample(keys,button,axis));
+ if(cheats.blocking()){
+  update_clock.reset();
+  input.values.fill(0);
+  escape=filter_pressed=false;
+#ifdef SHIN_MOBILE
+  touch.clear();
+#endif
+ }
+ // Keep JUMP on Up throughout the press. The player controller distinguishes
+ // a new airborne press from the one that initiated takeoff.
+ auto key=[&](unsigned vk,bool held){input.message((!cheats.blocking()&&(held||touch_held(vk)))?0x100:0x101,vk);};key(37,keys[SDL_SCANCODE_LEFT]||button(SDL_CONTROLLER_BUTTON_DPAD_LEFT)||axis(SDL_CONTROLLER_AXIS_LEFTX)<-16000);key(39,keys[SDL_SCANCODE_RIGHT]||button(SDL_CONTROLLER_BUTTON_DPAD_RIGHT)||axis(SDL_CONTROLLER_AXIS_LEFTX)>16000);key(38,touch_held(202)||keys[SDL_SCANCODE_UP]||button(SDL_CONTROLLER_BUTTON_DPAD_UP)||axis(SDL_CONTROLLER_AXIS_LEFTY)<-16000||(!menus&&!in_minigame&&button(SDL_CONTROLLER_BUTTON_B)));key(40,keys[SDL_SCANCODE_DOWN]||button(SDL_CONTROLLER_BUTTON_DPAD_DOWN)||axis(SDL_CONTROLLER_AXIS_LEFTY)>16000);key(32,keys[SDL_SCANCODE_SPACE]||button(SDL_CONTROLLER_BUTTON_Y)||((intro||in_minigame)&&button(SDL_CONTROLLER_BUTTON_A)));key(13,keys[SDL_SCANCODE_RETURN]||button(SDL_CONTROLLER_BUTTON_START)||(menus&&button(SDL_CONTROLLER_BUTTON_A)));key(27,keys[SDL_SCANCODE_ESCAPE]);for(unsigned k=112;k<=116;++k)key(k,false);key(117,keys[SDL_SCANCODE_F6]||(in_minigame&&button(SDL_CONTROLLER_BUTTON_X)));input.active=(SDL_GetWindowFlags(w)&SDL_WINDOW_INPUT_FOCUS)!=0;
 #ifdef SHIN_MOBILE
  escape=escape||touch.held(27);
  bool tf=touch.held(121);if(tf&&!touch_filter_held)filter_pressed=true;touch_filter_held=tf;
 #endif
- bool trigger=axis(SDL_CONTROLLER_AXIS_TRIGGERRIGHT)>16000;if(filter_pressed||(trigger&&!trigger_held)){display_filter=(display_filter+1)%3;filter_notice_until=SDL_GetTicks()+2500;}trigger_held=trigger;if(starting)escape=false;else if(escape&&!main_menu&&!option_menu&&!settings&&!selecting){intro.reset();standalone_bonus=false;
+ bool trigger=axis(SDL_CONTROLLER_AXIS_TRIGGERRIGHT)>16000;if(!cheats.blocking()&&(filter_pressed||(trigger&&!trigger_held))){display_filter=(display_filter+1)%3;filter_notice_until=SDL_GetTicks()+2500;}trigger_held=trigger;if(starting)escape=false;else if(escape&&!main_menu&&!option_menu&&!settings&&!selecting){intro.reset();standalone_bonus=false;
 #ifdef SHIN_MOBILE
  selecting=true;main_menu=false;select=shin::StageSelect(progress.stages,progress.bonus);palette=assets.palette("shin.pal");audio.music(3);
 #else
@@ -283,7 +326,14 @@ display_height);shin::IndexedSurface frame(view.logical_width,view.logical_heigh
  auto draw=[&](const auto&draws){frame.origin_x=view.origin_x;frame.origin_y=view.origin_y;frame.clip_core=false;frame.border_rgb.clear();frame.clear();for(const auto&d:draws)frame.blit(assets.image(d.resource),d.x,d.y,d.color_key);};bool up=input.read(0x46d4b0),down=input.read(0x46d4b4),enter=input.read(0x46d4ec);
  const bool gameplay=!starting&&!main_menu&&!selecting&&!option_menu&&!settings&&!intro&&level&&!level->paused()&&!level->game_over();
  auto elapsed_ns=std::int64_t(double(SDL_GetPerformanceCounter()-clock_start)*1000000000.0/SDL_GetPerformanceFrequency());
- unsigned updates=update_clock.due(elapsed_ns,gameplay&&speed.speed_value!=16?std::int64_t(std::clamp(speed.speed_value,1,209))*1000000:shin::UpdateClock::display_ns);
+ const auto interval=gameplay&&speed.speed_value!=16
+  ?std::int64_t(std::clamp(speed.speed_value,1,209))*1000000:shin::UpdateClock::display_ns;
+#ifdef __ANDROID__
+ unsigned updates=update_clock.due(elapsed_ns,interval,vsync);
+#else
+ unsigned updates=update_clock.due(elapsed_ns,interval);
+#endif
+ if(cheats.blocking())updates=0;
 #if defined(SHIN_HARMONY) || defined(SHIN_IOS)
  // iPad window scenes may resize after launch or when multitasking.
  // Harmony hides the system bars asynchronously. Rebuild only on a tick
@@ -311,43 +361,76 @@ display_height);shin::IndexedSurface frame(view.logical_width,view.logical_heigh
   }
  }
 #endif
+ bool splash_dirty=false;
  for(unsigned update=0;update<updates&&!quit;++update){
- if(starting&&dedication&&dedication->render(SDL_GetTicks(),dedication_frame)){dedication_active=true;}
- else if(starting){dedication_active=false;dedication.reset();dedication_frame=shin::IndexedSurface{};static unsigned warmup=0;if(warmup==0)startup_log("splash_first_frame");shin::preload_bootstrap(assets,warmup++);auto f=splash.update();if(f.palette_phase>=0)palette=assets.palette(f.palette_phase?"rw.pal":"ss.pal");if(f.transition){starting=false;startup_log("splash_complete");back_menu();draw(menu.update(SDL_GetTicks(),{}).draws);}else frame.blit(assets.image(f.image_phase?"rw.app":"ss.app"),0,0,false);}
- else if(main_menu){auto f=menu.update(SDL_GetTicks(),{up,down,enter});draw(f.draws);shin::dispatch_menu_audio(f,[&](unsigned t,bool restart){audio.music(t,restart);},[&]{audio.stop_music();},[&](const std::string&file){audio.sound(file);});shin::stop_menu_idle_audio(f,[&](const std::string&file){audio.stop_file(file);});if(f.action==shin::MenuAction::start_game){main_menu=false;selecting=true;select=shin::StageSelect(progress.stages,progress.bonus);palette=assets.palette("shin.pal");audio.music(3);}else if(f.action==shin::MenuAction::options){main_menu=false;option_menu=true;options=shin::OptionMenu();}else if(f.action==shin::MenuAction::quit)quit=true;}
+ if(starting&&dedication&&dedication->render(SDL_GetTicks(),dedication_frame,&splash_dirty)){dedication_active=true;}
+ else if(starting){dedication_active=false;dedication.reset();dedication_frame=shin::IndexedSurface{};static unsigned warmup=0;if(warmup==0)startup_log("splash_first_frame");shin::preload_bootstrap(assets,warmup++);auto f=splash.update();if(f.palette_phase>=0)palette=assets.palette(f.palette_phase?"rw.pal":"ss.pal");if(f.transition){starting=false;startup_log("splash_complete");back_menu();draw(menu.update(game_time(),{}).draws);}else frame.blit(assets.image(f.image_phase?"rw.app":"ss.app"),0,0,false);}
+ else if(main_menu){auto f=menu.update(game_time(),{up,down,enter});draw(f.draws);shin::dispatch_menu_audio(f,[&](unsigned t,bool restart){audio.music(t,restart);},[&]{audio.stop_music();},[&](const std::string&file){audio.sound(file);});shin::stop_menu_idle_audio(f,[&](const std::string&file){audio.stop_file(file);});if(f.action==shin::MenuAction::start_game){main_menu=false;selecting=true;select=shin::StageSelect(progress.stages,progress.bonus);palette=assets.palette("shin.pal");audio.music(3);}else if(f.action==shin::MenuAction::options){main_menu=false;option_menu=true;options=shin::OptionMenu();}else if(f.action==shin::MenuAction::quit)quit=true;}
  else if(option_menu){auto f=options.update({up,down,enter,escape});draw(f.draws);if(f.stop_cd)audio.stop_music();if(f.action==shin::OptionAction::main_menu)back_menu();else if(f.action!=shin::OptionAction::none){option_menu=false;settings=std::make_unique<shin::SettingsMenu>(f.action==shin::OptionAction::choice_zero_callback_42f9a0?shin::SettingsMenu::speed_mode:shin::SettingsMenu::scroll_mode,speed);}}
  else if(settings){auto f=settings->update({up,down,bool(input.read(0x46d4b8)),bool(input.read(0x46d4bc)),enter,escape},speed,scrolling);draw(f.draws);if(f.stop_cd)audio.stop_music();if(f.action==shin::SettingsFrame::manual_speed)settings=std::make_unique<shin::SettingsMenu>(shin::SettingsMenu::speed_slider,speed);else if(f.action==shin::SettingsFrame::option_menu){settings.reset();option_menu=true;options=shin::OptionMenu();}else if(f.action==shin::SettingsFrame::main_menu)back_menu();else if(f.action==shin::SettingsFrame::benchmark_auto||f.action==shin::SettingsFrame::benchmark_manual){unsigned began_calibration=SDL_GetTicks();for(int pass=0;pass<10;++pass)frame.blit(assets.image("tt0001.app"),0,0,true);shin::SettingsMenu::complete_calibration(speed,SDL_GetTicks()-began_calibration,f.action==shin::SettingsFrame::benchmark_auto);back_menu();}}
  else if(selecting){if(escape){back_menu();continue;}for(auto&d:select.draw(tick))frame.blit(assets.image(d.resource),d.x,d.y,d.color_key);auto result=select.update({bool(input.read(0x46d4b8)),bool(input.read(0x46d4bc)),bool(input.read(0x46d4b0)),bool(input.read(0x46d4b4)),bool(input.read(0x46d4e8)),bool(input.read(0x46d4ec)),false});if(result.action==shin::SelectResult::start_stage)start(unsigned(result.index));else if(result.action==shin::SelectResult::start_bonus){start(result.index==3?1:0);intro.reset();standalone_bonus=true;shin::game::EntityPayload entry;level->call(result.index==0?0x401d10:result.index==1?0x41c810:result.index==2?0x41ba30:result.index==4?0x4245a0:0x43d120,level->player,entry,{});}}
- else if(intro){auto f=intro->update(SDL_GetTicks(),input.read(0x46d4e8)!=0);for(auto&d:f.draws)frame.blit(assets.image(d.resource),d.x,d.y,d.color_key);for(auto id:f.stop_sounds)audio.stop(id);for(auto id:f.sounds)audio.original(id);if(f.action==shin::CutsceneFrame::resume_level)intro.reset();}
+ else if(intro){auto f=intro->update(game_time(),input.read(0x46d4e8)!=0);for(auto&d:f.draws)frame.blit(assets.image(d.resource),d.x,d.y,d.color_key);for(auto id:f.stop_sounds)audio.stop(id);for(auto id:f.sounds)audio.original(id);if(f.action==shin::CutsceneFrame::resume_level)intro.reset();}
  else{
 #ifdef SHIN_MOBILE
  level->mobile_safe_camera(view.logical_width,view.origin_x);
 #endif
  level->tick(input,frame);if(standalone_bonus&&!level->subgame_active()){standalone_bonus=false;selecting=true;select=shin::StageSelect(progress.stages,progress.bonus);palette=assets.palette("shin.pal");audio.music(3);}else if(level->completed()){if(progress.complete(int(stage)))save_progress();if(stage<6){int next=stage+1;auto previous=level->player;start(next);for(unsigned o=0x70;o<=0x8c;o+=4)level->player.at(o)=previous.at(o);for(unsigned o=0xc8;o<=0xfc;o+=4)level->player.at(o)=previous.at(o);if(next==1)level->player.at(0x8c)+=3;}else {selecting=true;select=shin::StageSelect(progress.stages,progress.bonus);intro.reset();audio.music(3);}}else if(level->wants_menu()){selecting=true;select=shin::StageSelect(progress.stages,progress.bonus);intro.reset();audio.music(3);}}
  }
- Mix_VolumeMusic(!main_menu&&!selecting&&level&&(intro||level->cinematic_active())?64:96);
+ const int volume=!main_menu&&!selecting&&level&&(intro||level->cinematic_active())?64:96;
+ if(volume!=music_volume){Mix_VolumeMusic(volume);music_volume=volume;}
  const char*filter_names[]={"1/3 GPU NEAREST","2/3 GPU BILINEAR","3/3 GPU XBRZ"};const char*notice=SDL_GetTicks()<filter_notice_until?filter_names[display_filter]:nullptr;int output_w=0,output_h=0;SDL_GL_GetDrawableSize(w,&output_w,&output_h);
  int game_w=output_w,game_x=0;
 #ifdef SHIN_MOBILE
  game_x=0;game_w=output_w;
 #endif
- if(dedication_active)gpu->draw(dedication_frame.border_rgb.data(),dedication_frame.width,dedication_frame.height,game_w,output_h,0,notice,game_x);
- else {for(size_t i=0;i<rgba.size();++i)rgba[i]=frame.border_rgb.empty()?0xff000000u|palette[frame.pixels[i]]:frame.border_rgb[i]?frame.border_rgb[i]:0xff000000u|palette[frame.pixels[i]];gpu->draw(rgba.data(),frame.width,frame.height,game_w,output_h,display_filter,notice,game_x);}
+ // On high refresh displays a presentation can reuse the previous game
+ // texture while the touch overlay continues to respond independently.
+ if(cheats.open()){
+  // Keep the original game filter. Paint the modal at drawable resolution
+  // so its text never passes through the 480-line scene or the glass shader.
+  const float scale=std::min(float(game_w)/frame.width,float(output_h)/frame.height);
+  const auto view_layers=cheats.layers(frame,palette,scale);
+  const auto& bg=view_layers.background;
+  const auto& panel=view_layers.panel;
+  gpu->draw(bg.border_rgb.data(),bg.width,bg.height,game_w,output_h,display_filter,nullptr,game_x,view_layers.upload);
+  gpu->panel(panel.pixels.data(),panel.width,panel.height,output_w,output_h,
+             int(shin::CheatPanel::width*scale+.5f),int(shin::CheatPanel::height*scale+.5f),view_layers.upload);
+ }else if(dedication_active){
+  gpu->draw(dedication_frame.border_rgb.data(),dedication_frame.width,dedication_frame.height,
+            game_w,output_h,0,notice,game_x,splash_dirty);
+ }else{
+  if(updates || cheats.blocking()){
+   if(frame.border_rgb.empty()){
+    for(size_t i=0;i<rgba.size();++i)rgba[i]=0xff000000u|palette[frame.pixels[i]];
+   }else{
+    for(size_t i=0;i<rgba.size();++i)
+     rgba[i]=frame.border_rgb[i]?frame.border_rgb[i]:0xff000000u|palette[frame.pixels[i]];
+   }
+  }
+  gpu->draw(rgba.data(),frame.width,frame.height,game_w,output_h,display_filter,notice,game_x,updates!=0 || cheats.blocking());
+ }
 #ifdef SHIN_MOBILE
  // A hidden overlay costs no texture uploads or draw calls.
- if(!touch.hidden() && output_w>0 && output_h>0){
+ if(!cheats.open() && !touch.hidden() && output_w>0 && output_h>0){
   const int touch_w=std::clamp(points_w*2,960,1920);
   const int touch_h=std::clamp(int(1LL*touch_w*output_h/output_w),1,2048);
-  const auto mask=touch.state_mask(SDL_GetTicks());
-  const bool changed=mask!=last_touch_mask || touch_pixels.size()!=size_t(touch_w)*touch_h;
-  if(changed){
-   touch.paint(touch_pixels,touch_w,touch_h,mask);
-   last_touch_mask=mask;
+  const auto state=touch.state_mask(SDL_GetTicks());
+  const auto mask=state&shin::TouchControls::button_bits;
+  const auto pose=touch.pose(state);
+  gpu->set_rocker(pose.x,pose.y,pose.sx,pose.sy,pose.dx,pose.dy);
+  if(touch_w!=atlas_w || touch_h!=atlas_h)last_touch_mask=~uint32_t(0);
+  bool full_upload=false;
+  if(mask!=last_touch_mask){
+   const auto rect=touch.repaint(touch_pixels,touch_w,touch_h,last_touch_mask,mask);
+   full_upload=rect.w==touch_w && rect.h==touch_h;
+   if(!full_upload)
+    gpu->update_overlay_region(touch_pixels.data(),touch_w,rect.x,rect.y,rect.w,rect.h);
+   atlas_w=touch_w;atlas_h=touch_h;last_touch_mask=mask;
   }
-  gpu->overlay(touch_pixels.data(),touch_w,touch_h,output_w,output_h,changed);
+  gpu->overlay(touch_pixels.data(),touch_w,touch_h,output_w,output_h,full_upload);
  }
 #endif
- SDL_GL_SwapWindow(w);++tick;if(limit>0&&tick>=unsigned(limit))quit=true;
+ SDL_GL_SwapWindow(w);if(!cheats.blocking())++tick;if(limit>0&&tick>=unsigned(limit))quit=true;
 
  double elapsed=double(SDL_GetPerformanceCounter()-began)*1000/SDL_GetPerformanceFrequency();if(!vsync&&elapsed<16.0)SDL_Delay(unsigned(16.0-elapsed));
  }

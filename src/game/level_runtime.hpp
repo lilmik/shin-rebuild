@@ -144,6 +144,23 @@ class LevelRuntime:public PlayerContext,public ProjectileContext,public game::Ob
   };
  }
  double scene_view_left_=0,scene_view_top_=0;bool scene_panning_=false;unsigned scene_pan_time_=0;int scene_pan_width_=0;
+ bool mobile_view_=false;
+ int previous_left_=0,previous_top_=0;
+ // Ease into horizontal scrolling at either map edge. The world camera
+ // still drives collisions and activation at its original coordinates.
+ int view_left(int width){
+  const int end=std::max(0,view_right_edge()-width);
+  const int x=camera_x()-(width-640)/2;
+  const int span=std::min({32,end/2,(width-640)/2});
+  if(!mobile_view_ || span<=0)return std::clamp(x,0,end);
+  auto ramp=[span](int distance){
+   const int t=std::max(0,distance+span);
+   return (t*t+2*span)/(4*span);
+  };
+  if(x<span)return ramp(x);
+  if(x>end-span)return end-ramp(end-x);
+  return x;
+ }
  void pan_scene_view(IndexedSurface&target){
   int left=player.at(8),right=left+player.at(0x10),top=player.at(12)-9,bottom=player.at(12)+player.at(0x14);
   bool focus=cinematic_active(),vertical_focus=focus;
@@ -175,11 +192,19 @@ class LevelRuntime:public PlayerContext,public ProjectileContext,public game::Ob
   int normal=camera_x()-target.origin_x,desired=focus?fit(player.at(8)+player.at(0x10)/2-target.width/2,left,right,target.width,view_right_edge()):normal;unsigned now=now_ms();
   if(scene_pan_width_!=target.width){scene_panning_=false;scene_pan_width_=target.width;}
   if(focus&&!scene_panning_){scene_view_left_=normal;scene_view_top_=camera_y()-target.origin_y;scene_pan_time_=now;scene_panning_=true;}
-  if(!focus){scene_panning_=false;return;}
+  if(!focus && (!mobile_view_ || !scene_panning_)){scene_panning_=false;return;}
+  // On return, decay the framing offset relative to the moving gameplay
+  // view. Otherwise a running player can outrun the transition.
+  if(!focus){
+   scene_view_left_+=normal-previous_left_;
+   scene_view_top_+=camera_y()-target.origin_y-previous_top_;
+  }
+  previous_left_=normal;
+  previous_top_=camera_y()-target.origin_y;
   unsigned dt=std::min(100u,now-scene_pan_time_);scene_pan_time_=now;double delta=desired-scene_view_left_;double step=delta*(1-std::exp(-double(dt)/220.0));double limit=double(dt)*0.32;scene_view_left_+=std::clamp(step,-limit,limit);
-  int desired_top=vertical_focus?fit(camera_y()-target.origin_y,top,bottom,target.height,int(scene_.map.height)*32):camera_y()-target.origin_y;double dy=desired_top-scene_view_top_;scene_view_top_+=std::clamp(dy*(1-std::exp(-double(dt)/220.0)),-limit,limit);target.origin_y=camera_y()-int(std::lround(scene_view_top_));
+  int desired_top=vertical_focus?fit(camera_y()-target.origin_y,top,bottom,target.height,int(scene_.map.height)*32):camera_y()-target.origin_y;double dy=desired_top-scene_view_top_;scene_view_top_+=std::clamp(dy*(1-std::exp(-double(dt)/220.0)),-limit,limit);target.origin_y=camera_y()-std::clamp(int(std::lround(scene_view_top_)),0,std::max(0,int(scene_.map.height)*32-target.height));
   if(!focus&&std::abs(desired-scene_view_left_)<0.5&&std::abs(desired_top-scene_view_top_)<0.5){scene_panning_=false;scene_view_left_=desired;}
-  target.origin_x=camera_x()-int(std::lround(scene_view_left_));
+  target.origin_x=camera_x()-std::clamp(int(std::lround(scene_view_left_)),0,std::max(0,view_right_edge()-target.width));
  }
  // Independent 640x480 story panels must not inherit the preceding world-camera origin.
  void draw_story_panel(IndexedSurface&target,const std::vector<MenuDraw>&draws){
@@ -228,6 +253,11 @@ public:
  int sound(unsigned id)override{if(original_sound)return original_sound(id);throw std::runtime_error("original sound not bound");}
  bool subgame_active()const{return minigames_.active()||mole_game_.active()||extra_game_.active();}
  bool cinematic_active()const{return dialogues_.active()||gate_.active()||later_monologues_.active()||scene_events_.active()||later_player_.active()||later_sequence_.active()||sixth_scenes_.active()||final_encounter_.active()||jungle_intro_.active()||flying_events_.active();}
+ bool player_control_available()const{
+  return !paused()&&!subgame_active()&&!cinematic_active()&&!game_over_&&!return_to_menu_&&
+         !complete_&&!reload_pending_&&!global_ending_&&!ending_credits_&&!booster_ending_&&
+         !later_exit_&&!fall_.active()&&player.owner_state!=2&&player.at(0x8c)>0;
+ }
  bool scene_event_active()const{return scene_events_.active();}
  bool completed()const{return complete_;}
  int stage_index()const{return scene_.stage;}
@@ -292,7 +322,14 @@ public:
   throw std::runtime_error("object event not bound: "+std::to_string(id));
  }
  int&global(unsigned a)override{return globals_[a];}
- void mobile_safe_camera(int width,int origin){scene_.camera.right=std::max(scene_.camera.left,std::min(scene_.camera.right,int(width*.80)-origin-64));}
+ void mobile_safe_camera(int width,int origin){
+  mobile_view_=true;
+  auto& c=scene_.camera;
+  c.right=std::max(c.left,std::min(c.right,int(width*.80)-origin-64));
+  // A normal jump rises 105 pixels. Leave enough room above the
+  // walking line to keep the floor still while tracking a running jump.
+  c.top=std::min(c.top,c.bottom-120);
+ }
  int camera_x()const override{return scene_.camera.pixel_x;}int camera_y()const override{return scene_.camera.pixel_y;}
  void render(PlayerPayload&p)override{if(target_)render_player(p,assets_,*target_);}
  int call(unsigned id,PlayerPayload&p,std::initializer_list<std::int64_t> args)override{
@@ -321,7 +358,7 @@ public:
    ++ticks_;if(music_.update(now_ms())&&play_music)play_music(music_.track());
    FlyingStageMotion::camera(scene_.camera,player,int(scene_.map.width),int(scene_.map.height),global(0x461754)==1||flying_events_.stops_scroll());
    int ox=target.origin_x,oy=target.origin_y;
-   target.origin_x=camera_x()-std::clamp(camera_x()-(target.width-640)/2,0,std::max(0,view_right_edge()-target.width));
+   target.origin_x=camera_x()-view_left(target.width);
    target.origin_y=camera_y()-std::clamp(camera_y()-(target.height-480)/2,0,std::max(0,int(scene_.map.height)*32-target.height));
   pan_scene_view(target);
 
@@ -414,7 +451,7 @@ public:
   struct RestoreOrigin{IndexedSurface&surface;int x,y;~RestoreOrigin(){surface.origin_x=x;surface.origin_y=y;}} restore_origin{target,target.origin_x,target.origin_y};
   // Keep original gameplay/camera coordinates, but bound the expanded view
   // to the actual map. At the left edge, extra width reveals world to the right.
-  target.origin_x=camera_x()-std::clamp(camera_x()-(target.width-640)/2,0,std::max(0,view_right_edge()-target.width));
+  target.origin_x=camera_x()-view_left(target.width);
   target.origin_y=camera_y()-std::clamp(camera_y()-(target.height-480)/2,0,std::max(0,int(scene_.map.height)*32-target.height));
   pan_scene_view(target);
 

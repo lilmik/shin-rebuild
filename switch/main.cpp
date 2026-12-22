@@ -1,6 +1,7 @@
 #include "../src/graphics/gpu/presenter.hpp"
 #include "../src/game/dedication_splash.hpp"
 #include "game/progress_save.hpp"
+#include "game/cheat_menu.hpp"
 #include "core/update_clock.hpp"
 #include "core/loading_task.hpp"
 #include "core/interface_music_cache.hpp"
@@ -90,41 +91,75 @@ int main(){
  std::vector<uint32_t>rgba(frame.pixels.size());startup_log("archive_and_texture_ready");shin::loading_task([&]{assets.preload_all_images();},loading_pump);startup_log("images_cached");
  auto dedication=std::make_unique<shin::DedicationSplash>("romfs:/assets/overrides/dedication.rgba");shin::IndexedSurface dedication_frame(display_width,display_height);bool dedication_active=false;
  int display_filter=0;unsigned filter_notice_until=0;
+ shin::CheatMenu cheats;
+ auto game_time=[&](){return cheats.game_time(SDL_GetTicks());};
  PadState pad;padConfigureInput(1,HidNpadStyleSet_NpadStandard);padInitializeDefault(&pad);shin::InputState input;
- std::unique_ptr<shin::LevelRuntime>level;std::unique_ptr<shin::StageIntro>intro;unsigned stage=0;shin::SplashSequence splash;bool starting=true;bool standalone_bonus=false,quit=false,selecting=false,main_menu=true,option_menu=false;shin::MainMenu menu(SDL_GetTicks());shin::OptionMenu options;shin::SpeedConfig speed;int scrolling=0;std::unique_ptr<shin::SettingsMenu> settings;const std::filesystem::path progress_path="sdmc:/switch/shin_rebuild/progress.dat";shin::ProgressSave progress;progress.load(progress_path);shin::StageSelect select(progress.stages,progress.bonus);
+ std::unique_ptr<shin::LevelRuntime>level;std::unique_ptr<shin::StageIntro>intro;unsigned stage=0;shin::SplashSequence splash;bool starting=true;bool standalone_bonus=false,quit=false,selecting=false,main_menu=true,option_menu=false;shin::MainMenu menu(game_time());shin::OptionMenu options;shin::SpeedConfig speed;int scrolling=0;std::unique_ptr<shin::SettingsMenu> settings;const std::filesystem::path progress_path="sdmc:/switch/shin_rebuild/progress.dat";shin::ProgressSave progress;progress.load(progress_path);shin::StageSelect select(progress.stages,progress.bonus);
  bool save_pending=false;auto save_progress=[&]{std::string error;save_pending=!progress.try_save(progress_path,error);if(save_pending)startup_log("SAVE_WARNING",error.c_str());};
  startup_log("progress_and_menu_ready");
  auto start=[&](unsigned n){shin::loading_task([&]{audio.prepare_music(n+4);},loading_pump);startup_log("level_music_cached");startup_log("level_create_begin");standalone_bonus=false;selecting=false;palette=assets.palette("shin.pal");stage=n;level=shin::loading_task([&]{return std::make_unique<shin::LevelRuntime>(assets,"romfs:/assets/RESOURCE.RES",int(n));},loading_pump);startup_log("level_created");intro.reset();if(n<=6)intro=std::make_unique<shin::StageIntro>(n,true);
  level->unlock_bonus=[&](int i){if(!standalone_bonus&&progress.unlock(i))save_progress();};
- level->clock_ms=[](){return SDL_GetTicks();};level->play_sound_file=[&](const std::string&f){audio.sound(f);};level->play_sound_loop=[&](const std::string&f){audio.sound(f,true);};level->stop_sound_file=[&](const std::string&f){audio.stop_file(f);};level->original_sound=[&](unsigned id){return audio.original(id);};level->play_music=[&](unsigned t){audio.music(t);};level->stop_music=[&]{audio.stop_music();};level->change_palette=[&](const char*p){palette=assets.palette(p);};audio.music(n+4);};
+ level->clock_ms=game_time;level->play_sound_file=[&](const std::string&f){audio.sound(f);};level->play_sound_loop=[&](const std::string&f){audio.sound(f,true);};level->stop_sound_file=[&](const std::string&f){audio.stop_file(f);};level->original_sound=[&](unsigned id){return audio.original(id);};level->play_music=[&](unsigned t){audio.music(t);};level->stop_music=[&]{audio.stop_music();};level->change_palette=[&](const char*p){palette=assets.palette(p);};audio.music(n+4);};
  palette=assets.palette("ss.pal");unsigned tick=0;shin::UpdateClock update_clock;const auto clock_start=SDL_GetPerformanceCounter();
- auto back_menu=[&](){frame=shin::IndexedSurface(view.logical_width,view.logical_height);frame.origin_x=view.origin_x;frame.origin_y=view.origin_y;main_menu=true;selecting=false;option_menu=false;settings.reset();intro.reset();menu=shin::MainMenu(SDL_GetTicks());palette=assets.palette(shin::MainMenu::palette());audio.music(2);};
+ auto back_menu=[&](){frame=shin::IndexedSurface(view.logical_width,view.logical_height);frame.origin_x=view.origin_x;frame.origin_y=view.origin_y;main_menu=true;selecting=false;option_menu=false;settings.reset();intro.reset();menu=shin::MainMenu(game_time());palette=assets.palette(shin::MainMenu::palette());audio.music(2);};
  while(appletMainLoop()&&!quit){frame.origin_x=view.origin_x;frame.origin_y=view.origin_y;uint64_t began=SDL_GetPerformanceCounter();SDL_Event e;while(SDL_PollEvent(&e))if(e.type==SDL_QUIT)quit=true;padUpdate(&pad);u64 held=padGetButtons(&pad);
- const bool in_minigame=level&&level->subgame_active()&&!main_menu&&!selecting&&!option_menu&&!settings;
- auto key=[&](unsigned vk,bool down){input.message(down?0x100:0x101,vk);};key(37,held&(HidNpadButton_Left|HidNpadButton_StickLLeft));key(39,held&(HidNpadButton_Right|HidNpadButton_StickLRight));key(38,(held&(HidNpadButton_Up|HidNpadButton_StickLUp))||(!(main_menu||option_menu||settings||selecting||in_minigame)&&(held&HidNpadButton_B)));key(40,held&(HidNpadButton_Down|HidNpadButton_StickLDown));key(32,held&(HidNpadButton_Y|((intro||in_minigame)?HidNpadButton_A:0)));key(13,held&(HidNpadButton_Plus|((main_menu||option_menu||settings||selecting||(level&&level->paused()))?HidNpadButton_A:0)));key(27,false);key(117,level&&level->subgame_active()&&(held&HidNpadButton_X));
- if(padGetButtonsDown(&pad)&HidNpadButton_ZR){display_filter=(display_filter+1)%3;filter_notice_until=SDL_GetTicks()+2500;}
- if(padGetButtonsDown(&pad)&HidNpadButton_Minus)back_menu();
- if(held&HidNpadButton_StickL)quit=true;
+ const bool menus=main_menu||option_menu||settings||selecting;
+ const bool in_minigame=level&&level->subgame_active()&&!menus;
+ const bool playing=!starting&&!menus&&!intro&&level&&!standalone_bonus&&level->player_control_available();
+ const bool available=!starting&&(main_menu||selecting||playing);
+ const auto pressed=[&](u64 mask){return (held&mask)!=0;};
+ const shin::CheatInput controls{pressed(HidNpadButton_L),
+   pressed(HidNpadButton_Up|HidNpadButton_StickLUp),pressed(HidNpadButton_Down|HidNpadButton_StickLDown),
+   pressed(HidNpadButton_Left|HidNpadButton_StickLLeft),pressed(HidNpadButton_Right|HidNpadButton_StickLRight),
+   pressed(HidNpadButton_A),pressed(HidNpadButton_B)};
+ if(cheats.update(controls,available,playing?level.get():nullptr,progress,selecting?&select:nullptr,SDL_GetTicks()))save_progress();
+ if(cheats.blocking()){
+  // Closing the menu must not forward buttons or replay paused updates.
+  input={};
+  update_clock.reset();
+ }else{
+  const bool jump=!menus&&!in_minigame&&pressed(HidNpadButton_B);
+  auto key=[&](unsigned vk,bool down){input.message(down?0x100:0x101,vk);};
+  key(37,pressed(HidNpadButton_Left|HidNpadButton_StickLLeft));
+  key(39,pressed(HidNpadButton_Right|HidNpadButton_StickLRight));
+  key(38,pressed(HidNpadButton_Up|HidNpadButton_StickLUp)||jump);
+  key(40,pressed(HidNpadButton_Down|HidNpadButton_StickLDown));
+  key(32,pressed(HidNpadButton_Y)||((intro||in_minigame)&&pressed(HidNpadButton_A)));
+  key(13,pressed(HidNpadButton_Plus)||((menus||(level&&level->paused()))&&pressed(HidNpadButton_A)));
+  key(27,false);
+  key(117,in_minigame&&pressed(HidNpadButton_X));
+  if(padGetButtonsDown(&pad)&HidNpadButton_ZR){display_filter=(display_filter+1)%3;filter_notice_until=SDL_GetTicks()+2500;}
+  if(padGetButtonsDown(&pad)&HidNpadButton_Minus)back_menu();
+  if(held&HidNpadButton_StickL)quit=true;
+ }
  auto draw=[&](const auto& draws){frame.origin_x=view.origin_x;frame.origin_y=view.origin_y;frame.clip_core=false;frame.border_rgb.clear();frame.clear();for(const auto&d:draws)frame.blit(assets.image(d.resource),d.x,d.y,d.color_key);};
  bool up=input.read(0x46d4b0),down=input.read(0x46d4b4),enter=input.read(0x46d4ec),escape=padGetButtonsDown(&pad)&HidNpadButton_B;
  const bool gameplay=!starting&&!main_menu&&!selecting&&!option_menu&&!settings&&!intro&&level&&!level->paused()&&!level->game_over();
  auto elapsed_ns=std::int64_t(double(SDL_GetPerformanceCounter()-clock_start)*1000000000.0/SDL_GetPerformanceFrequency());
- unsigned updates=update_clock.due(elapsed_ns,gameplay&&speed.speed_value!=16?std::int64_t(std::clamp(speed.speed_value,1,209))*1000000:shin::UpdateClock::display_ns);
+ unsigned updates=cheats.blocking()?0:update_clock.due(elapsed_ns,gameplay&&speed.speed_value!=16?std::int64_t(std::clamp(speed.speed_value,1,209))*1000000:shin::UpdateClock::display_ns);
  for(unsigned update=0;update<updates&&!quit;++update){
  if(starting&&dedication&&dedication->render(SDL_GetTicks(),dedication_frame)){dedication_active=true;}
- else if(starting){dedication_active=false;dedication.reset();dedication_frame=shin::IndexedSurface{};static unsigned warmup=0;if(warmup==0)startup_log("splash_first_frame");shin::preload_bootstrap(assets,warmup++);auto f=splash.update();if(f.palette_phase>=0)palette=assets.palette(f.palette_phase?"rw.pal":"ss.pal");if(f.transition){starting=false;startup_log("splash_complete");back_menu();draw(menu.update(SDL_GetTicks(),{}).draws);}else frame.blit(assets.image(f.image_phase?"rw.app":"ss.app"),0,0,false);}
- else if(main_menu){auto f=menu.update(SDL_GetTicks(),{up,down,enter});draw(f.draws);shin::dispatch_menu_audio(f,[&](unsigned t,bool restart){audio.music(t,restart);},[&]{audio.stop_music();},[&](const std::string&file){audio.sound(file);});shin::stop_menu_idle_audio(f,[&](const std::string&file){audio.stop_file(file);});if(f.action==shin::MenuAction::start_game){main_menu=false;selecting=true;select=shin::StageSelect(progress.stages,progress.bonus);palette=assets.palette("shin.pal");audio.music(3);}else if(f.action==shin::MenuAction::options){main_menu=false;option_menu=true;options=shin::OptionMenu();}else if(f.action==shin::MenuAction::quit)quit=true;}
+ else if(starting){dedication_active=false;dedication.reset();dedication_frame=shin::IndexedSurface{};static unsigned warmup=0;if(warmup==0)startup_log("splash_first_frame");shin::preload_bootstrap(assets,warmup++);auto f=splash.update();if(f.palette_phase>=0)palette=assets.palette(f.palette_phase?"rw.pal":"ss.pal");if(f.transition){starting=false;startup_log("splash_complete");back_menu();draw(menu.update(game_time(),{}).draws);}else frame.blit(assets.image(f.image_phase?"rw.app":"ss.app"),0,0,false);}
+ else if(main_menu){auto f=menu.update(game_time(),{up,down,enter});draw(f.draws);shin::dispatch_menu_audio(f,[&](unsigned t,bool restart){audio.music(t,restart);},[&]{audio.stop_music();},[&](const std::string&file){audio.sound(file);});shin::stop_menu_idle_audio(f,[&](const std::string&file){audio.stop_file(file);});if(f.action==shin::MenuAction::start_game){main_menu=false;selecting=true;select=shin::StageSelect(progress.stages,progress.bonus);palette=assets.palette("shin.pal");audio.music(3);}else if(f.action==shin::MenuAction::options){main_menu=false;option_menu=true;options=shin::OptionMenu();}else if(f.action==shin::MenuAction::quit)quit=true;}
  else if(option_menu){auto f=options.update({up,down,enter,escape});draw(f.draws);if(f.stop_cd)audio.stop_music();if(f.action==shin::OptionAction::main_menu)back_menu();else if(f.action!=shin::OptionAction::none){option_menu=false;settings=std::make_unique<shin::SettingsMenu>(f.action==shin::OptionAction::choice_zero_callback_42f9a0?shin::SettingsMenu::speed_mode:shin::SettingsMenu::scroll_mode,speed);}}
  else if(settings){auto f=settings->update({up,down,bool(input.read(0x46d4b8)),bool(input.read(0x46d4bc)),enter,escape},speed,scrolling);draw(f.draws);if(f.stop_cd)audio.stop_music();if(f.action==shin::SettingsFrame::manual_speed)settings=std::make_unique<shin::SettingsMenu>(shin::SettingsMenu::speed_slider,speed);else if(f.action==shin::SettingsFrame::option_menu){settings.reset();option_menu=true;options=shin::OptionMenu();}else if(f.action==shin::SettingsFrame::main_menu)back_menu();else if(f.action==shin::SettingsFrame::benchmark_auto||f.action==shin::SettingsFrame::benchmark_manual){unsigned began_calibration=SDL_GetTicks();for(int pass=0;pass<10;++pass)frame.blit(assets.image("tt0001.app"),0,0,true);shin::SettingsMenu::complete_calibration(speed,SDL_GetTicks()-began_calibration,f.action==shin::SettingsFrame::benchmark_auto);back_menu();}}
  else if(selecting){if(escape){back_menu();continue;}for(auto&d:select.draw(tick))frame.blit(assets.image(d.resource),d.x,d.y,d.color_key);auto result=select.update({bool(input.read(0x46d4b8)),bool(input.read(0x46d4bc)),bool(input.read(0x46d4b0)),bool(input.read(0x46d4b4)),bool(input.read(0x46d4e8)),bool(input.read(0x46d4ec)),false});if(result.action==shin::SelectResult::start_stage)start(unsigned(result.index));else if(result.action==shin::SelectResult::start_bonus){start(result.index==3?1:0);intro.reset();standalone_bonus=true;shin::game::EntityPayload entry;level->call(result.index==0?0x401d10:result.index==1?0x41c810:result.index==2?0x41ba30:result.index==4?0x4245a0:0x43d120,level->player,entry,{});}}
- else if(intro){auto f=intro->update(SDL_GetTicks(),input.read(0x46d4e8)!=0);for(auto&d:f.draws)frame.blit(assets.image(d.resource),d.x,d.y,d.color_key);for(auto id:f.stop_sounds)audio.stop(id);for(auto id:f.sounds)audio.original(id);if(f.action==shin::CutsceneFrame::resume_level)intro.reset();}
+ else if(intro){auto f=intro->update(game_time(),input.read(0x46d4e8)!=0);for(auto&d:f.draws)frame.blit(assets.image(d.resource),d.x,d.y,d.color_key);for(auto id:f.stop_sounds)audio.stop(id);for(auto id:f.sounds)audio.original(id);if(f.action==shin::CutsceneFrame::resume_level)intro.reset();}
  else{level->tick(input,frame);if(standalone_bonus&&!level->subgame_active()){standalone_bonus=false;selecting=true;select=shin::StageSelect(progress.stages,progress.bonus);palette=assets.palette("shin.pal");audio.music(3);}else if(level->completed()){if(progress.complete(int(stage)))save_progress();if(stage<6){int next=stage+1;auto previous=level->player;start(next);for(unsigned o=0x70;o<=0x8c;o+=4)level->player.at(o)=previous.at(o);for(unsigned o=0xc8;o<=0xfc;o+=4)level->player.at(o)=previous.at(o);if(next==1)level->player.at(0x8c)+=3;}else {selecting=true;select=shin::StageSelect(progress.stages,progress.bonus);intro.reset();audio.music(3);}}else if(level->wants_menu()){selecting=true;select=shin::StageSelect(progress.stages,progress.bonus);intro.reset();audio.music(3);}}
  }
  Mix_VolumeMusic(!main_menu&&!selecting&&level&&(intro||level->cinematic_active())?64:96);
  const char*filter_names[]={"1/3 GPU NEAREST","2/3 GPU BILINEAR","3/3 GPU XBRZ"};const char*notice=SDL_GetTicks()<filter_notice_until?filter_names[display_filter]:nullptr;int output_w=0,output_h=0;SDL_GL_GetDrawableSize(w,&output_w,&output_h);
  if(dedication_active)gpu->draw(dedication_frame.border_rgb.data(),dedication_frame.width,dedication_frame.height,output_w,output_h,0,notice);
- else {for(size_t i=0;i<rgba.size();++i)rgba[i]=frame.border_rgb.empty()?0xff000000u|palette[frame.pixels[i]]:frame.border_rgb[i]?frame.border_rgb[i]:0xff000000u|palette[frame.pixels[i]];gpu->draw(rgba.data(),frame.width,frame.height,output_w,output_h,display_filter,notice);}SDL_GL_SwapWindow(w);++tick;
-
+ else {
+  const auto& output=cheats.display(frame,palette);
+  for(size_t i=0;i<rgba.size();++i){
+   const auto rgb=output.border_rgb.empty()?0:output.border_rgb[i];
+   rgba[i]=rgb?rgb:0xff000000u|palette[output.pixels[i]];
+  }
+  gpu->draw(rgba.data(),output.width,output.height,output_w,output_h,display_filter,cheats.blocking()?nullptr:notice);
+ }
+ SDL_GL_SwapWindow(w);
+ if(!cheats.blocking())++tick;
  double elapsed=double(SDL_GetPerformanceCounter()-began)*1000/SDL_GetPerformanceFrequency();if(elapsed<16.0)SDL_Delay(unsigned(16.0-elapsed));
  }
  if(save_pending)save_progress();

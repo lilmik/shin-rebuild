@@ -27,7 +27,7 @@ struct IndexedSurface {
  struct PlayerDraw{const IndexedSurface*image;int x,y,sx,sy,w,h;bool keyed,flip;};
  std::vector<PlayerDraw> player_draws;
  void blit_player(const IndexedSurface&image,int x,int y,bool keyed=true,int sx=0,int sy=0,int w=-1,int h=-1,bool flip=false){blit(image,x,y,keyed,sx,sy,w,h,flip);player_draws.push_back({&image,x+origin_x,y+origin_y,sx,sy,w,h,keyed,flip});}
- void flush_player(){auto draws=std::move(player_draws);player_draws.clear();int ox=origin_x,oy=origin_y;bool clip=clip_core;origin_x=origin_y=0;clip_core=false;for(auto&d:draws)blit(*d.image,d.x,d.y,d.keyed,d.sx,d.sy,d.w,d.h,d.flip);origin_x=ox;origin_y=oy;clip_core=clip;}
+ void flush_player(){int ox=origin_x,oy=origin_y;bool clip=clip_core;origin_x=origin_y=0;clip_core=false;for(auto&d:player_draws)blit(*d.image,d.x,d.y,d.keyed,d.sx,d.sy,d.w,d.h,d.flip);player_draws.clear();origin_x=ox;origin_y=oy;clip_core=clip;}
 
  IndexedSurface()=default;
  IndexedSurface(int w,int h,std::uint8_t fill=0):width(w),height(h){
@@ -61,9 +61,10 @@ struct IndexedSurface {
   // 绘制坐标已加上画布偏移，裁剪原始游戏区域时也要使用同一个偏移。
   if(clip_core){left=std::max(left,origin_x-x);top=std::max(top,origin_y-y);right=std::min(right,origin_x+640-x);bottom=std::min(bottom,origin_y+480-y); }
   if(!source.color_pixels.empty()&&border_rgb.empty())border_rgb.assign(pixels.size(),0);
+  // Copy opaque tile rows directly. Keyed tiles only need the palette index
+  // test when there is no true-colour layer to maintain.
+  if(this!=&source&&border_rgb.empty()&&!flip_x&&left<right&&top<bottom&&sx>=-left&&sx<=source.width-right){
 #ifdef SHIN_HANDHELD
-  // Common handheld case: solid background tiles or fully indexed sprites.
-  if(border_rgb.empty()&&!flip_x&&left<right&&sx+left>=0&&sx+right<=source.width){
    if(half_sample){
     // Only the odd samples reach the LCD in nearest-neighbor mode. Align
     // to the destination grid even for clipped sprites and odd camera offsets.
@@ -78,7 +79,10 @@ struct IndexedSurface {
     }
     return;
    }
-   for(int j=std::max(top,-sy);j<std::min(bottom,source.height-sy);++j){
+#endif
+   const int first=int(std::min<int64_t>(bottom,std::max<int64_t>(top,-int64_t(sy))));
+   const int last=int(std::min<int64_t>(bottom,int64_t(source.height)-sy));
+   for(int j=first;j<last;++j){
     const auto*src=source.pixels.data()+(sy+j)*source.width+(sx+left);
     auto*dst=pixels.data()+(y+j)*width+(x+left);
     if(!keyed)std::memcpy(dst,src,right-left);
@@ -86,7 +90,6 @@ struct IndexedSurface {
    }
    return;
   }
-#endif
   for(int j=top;j<bottom;++j){int yy=sy+j;if(yy<0||yy>=source.height)continue;
    for(int i=left;i<right;++i){int xx=sx+(flip_x?w-1-i:i);if(xx<0||xx>=source.width)continue;
     auto c=source.pixels[std::size_t(yy)*source.width+xx];

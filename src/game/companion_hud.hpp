@@ -2,6 +2,7 @@
 #include "player_animation.hpp"
 #include "collision_world.hpp"
 #include <functional>
+#include <string>
 namespace shin {
 // 439500 / 4395f0 / 439820: Shiro, also the lower-left life display.
 class CompanionHud {
@@ -32,7 +33,22 @@ public:
   screen_x_=sx;screen_y_=sy;origin_x_=surface.origin_x;origin_y_=surface.origin_y;
   static constexpr const char* images[]={"siro0.app","siro1.app","siros1.app","siros2.app","siros3.app","siros4.app"};
   surface.blit(assets.image(images[state_==0?frame_:state_+1]),sx,sy);
-  for(int i=0;i<p.at(0x8c);++i)surface.blit(assets.image("life.app"),110+i*50-surface.origin_x,surface.height-60-surface.origin_y);
+  // Small score intervals can fill the entire HUD with lives. Keep the
+  // normal row of hearts until it no longer fits, then show the exact count.
+  const int lives=p.at(0x8c),left=110-surface.origin_x,bottom=surface.height-60-surface.origin_y;
+  if(lives>0){
+   const auto& heart=assets.image("life.app");
+   if(110LL+50LL*(lives-1)+heart.width<=surface.width){
+    for(int i=0;i<lives;++i)surface.blit(heart,left+i*50,bottom);
+   }else{
+    surface.blit(heart,left,bottom);
+    int x=left+50;
+    for(char digit:std::to_string(lives)){
+     surface.blit(assets.image(std::string(1,digit)+".app"),x,bottom);
+     x+=32;
+    }
+   }
+  }
   if(++tick_>delay_){tick_=0;if(++frame_>=(state_==0?2:1))frame_=0;}
   if(state_==3)for(auto&t:targets)if(game::intersects({0,0,74,71},x_,y_,t.rect,t.x,t.y))t.hit();
  }

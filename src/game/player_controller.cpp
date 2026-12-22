@@ -1,4 +1,5 @@
 #include "player_controller.hpp"
+#include <algorithm>
 namespace shin {
 static std::int32_t invoke(std::uint32_t id,PlayerPayload& p,PlayerContext& ctx,std::initializer_list<std::int64_t> args){
  switch(id){
@@ -127,6 +128,18 @@ void update_player(PlayerPayload& p,PlayerContext& ctx){
   // 分派角色状态前保存本帧的起始坐标。此时已完成上方对越界纵坐标的修正。
   p.at(0x4c) = p.at(8);
   p.at(0x50) = p.at(0xc);
+  // Ground jumps use the same impulse in normal and rooster form.
+  constexpr int jump_velocity=-15;
+  auto rooster_jump_pressed=[&](){
+    const bool held=ctx.global(0x0046d4b0)!=0;
+    const bool pressed=held && !p.at(0x94);
+    p.at(0x94)=held;
+    return pressed;
+  };
+  auto rooster_takeoff=[&](){
+    invoke(0x0040d920,p,ctx,{0});
+    p.at(0x58)=jump_velocity;
+  };
   switch(p.at(0x5c)) {
   case 0:
     if (p.at(0x20) == 99) {
@@ -141,7 +154,7 @@ void update_player(PlayerPayload& p,PlayerContext& ctx){
     }
     else if (p.at(0x94) == 0) {
       invoke(0x0040d790,p,ctx,{0});
-      p.at(0x58) = -15;
+      p.at(0x58) = jump_velocity;
       p.at(0x94) = 1;
     }
     iVar2 = invoke(0x00431d60,p,ctx,{0x2c,p.at(8),p.at(0xc) + 4});
@@ -193,7 +206,7 @@ void update_player(PlayerPayload& p,PlayerContext& ctx){
     }
     else if (p.at(0x94) == 0) {
       invoke(0x0040d790,p,ctx,{0});
-      p.at(0x58) = -15;
+      p.at(0x58) = jump_velocity;
       p.at(0x94) = 1;
     }
     iVar2 = invoke(0x00431d60,p,ctx,{0x2c,p.at(8),p.at(0xc) + 4});
@@ -306,7 +319,7 @@ void update_player(PlayerPayload& p,PlayerContext& ctx){
       }
       else if (p.at(0x94) == 0) {
         invoke(0x0040d790,p,ctx,{0});
-        p.at(0x58) = -15;
+        p.at(0x58) = jump_velocity;
         p.at(0x94) = 1;
       }
       iVar2 = invoke(0x00431d60,p,ctx,{0x2c,p.at(8),p.at(0xc) + 4});
@@ -330,7 +343,7 @@ void update_player(PlayerPayload& p,PlayerContext& ctx){
     }
     if (p.at(0x94) != 0) {
       invoke(0x0040d790,p,ctx,{0});
-      p.at(0x58) = -15;
+      p.at(0x58) = jump_velocity;
     }
     iVar2 = invoke(0x00431d60,p,ctx,{0x2c,p.at(8),p.at(0xc) + 4});
     if ((iVar2 == 0) && (p.at(100) == 0)) {
@@ -376,35 +389,23 @@ void update_player(PlayerPayload& p,PlayerContext& ctx){
     if ((ctx.global(0x0046d4b8) != 0) || (ctx.global(0x0046d4bc) != 0)) {
       invoke(0x0040d8f0,p,ctx,{0});
     }
-    if (ctx.global(0x0046d4b0) == 0) {
-      p.at(0x94) = 0;
-    }
-    else if (p.at(0x94) == 0) {
-      invoke(0x0040d920,p,ctx,{0});
-      p.at(0x58) = -15;
-      p.at(0x94) = 1;
-    }
+    if (rooster_jump_pressed()) rooster_takeoff();
     iVar2 = invoke(0x00431d60,p,ctx,{0x2c,p.at(8),p.at(0xc) + 4});
     if ((iVar2 != 0) || (p.at(100) != 0)) break;
     invoke(0x0040d920,p,ctx,{0});
     goto LAB_00406cc2;
-  case 8:
+  case 8: {
     if (p.at(0xc0) == 1) {
       invoke(0x00446c30,p,ctx,{ctx.global(0x004762a4)});
       p.at(0xc0) = 0;
     }
-    if (p.at(0x20) == 5) {
+    // A new jump also wins on the final frame of the landing pose.
+    const bool takeoff=rooster_jump_pressed();
+    if (!takeoff && p.at(0x20) == 5) {
       invoke(0x0040d890,p,ctx,{0});
     }
     else {
-      if (ctx.global(0x0046d4b0) == 0) {
-        p.at(0x94) = 0;
-      }
-      else if (p.at(0x94) == 0) {
-        invoke(0x0040d920,p,ctx,{0});
-        p.at(0x58) = -15;
-        p.at(0x94) = 1;
-      }
+      if (takeoff) rooster_takeoff();
       iVar2 = invoke(0x00431d60,p,ctx,{0x2c,p.at(8),p.at(0xc) + 4});
       if ((iVar2 == 0) && (p.at(100) == 0)) {
         invoke(0x0040d920,p,ctx,{0});
@@ -420,6 +421,7 @@ void update_player(PlayerPayload& p,PlayerContext& ctx){
       }
     }
     break;
+  }
   case 9:
     if (ctx.global(0x0046d4b8) == 0) {
       if ((ctx.global(0x0046d4bc) == 0) && (p.at(0x94) == 0)) {
@@ -436,43 +438,38 @@ LAB_00406591:
       p.at(0x54) = 8;
       p.at(0x88) = 1;
     }
-    if (ctx.global(0x0046d4b0) == 0) {
-      p.at(0x94) = 0;
-    }
-    else if (p.at(0x94) == 0) {
-      invoke(0x0040d920,p,ctx,{0});
-      p.at(0x58) = -15;
-      p.at(0x94) = 1;
-    }
+    if (rooster_jump_pressed()) rooster_takeoff();
     iVar2 = invoke(0x00431d60,p,ctx,{0x2c,p.at(8),p.at(0xc) + 4});
     if ((iVar2 != 0) || (p.at(100) != 0)) break;
     invoke(0x0040d920,p,ctx,{0});
     goto LAB_00406cc2;
-  case 10:
-    iVar2 = p.at(0x6c) + 1;
-    p.at(0x6c) = iVar2;
-    if (ctx.global(0x0046d4e8) == 0) {
-      p.at(0x68) = 0;
-    }
-    else if (p.at(0x68) == 0) {
-      iVar2 = iVar2 / 0x28 + -8;
-      p.at(0x58) = iVar2;
-      if (0 < iVar2) {
-        p.at(0x58) = 0;
-      }
-      p.at(0x68) = 1;
-    }
-    if (0 < p.at(0x58)) {
-      iVar2 = 0x2c;
-      iVar1 = invoke(0x00431d60,p,ctx,{iVar2,p.at(8),p.at(0xc) + 4});
-      if ((((iVar1 != 0) &&
-           (iVar1 = invoke(0x00431f90,p,ctx,{iVar2,p.at(8),p.at(0xc)}),
-           iVar1 == 0)) &&
-          (iVar2 = invoke(0x004320c0,p,ctx,{iVar2,p.at(8),p.at(0xc)}),
-          iVar2 == 0)) || (p.at(100) == 1)) {
+  case 10: {
+    // The jump latch survives takeoff. Only a release followed by a new
+    // press can flap. Space remains an independent flight control.
+    const bool jump_pressed=rooster_jump_pressed();
+    const bool space=ctx.global(0x0046d4e8)!=0;
+    const bool space_pressed=space && !p.at(0x68);
+    p.at(0x68)=space;
+    ++p.at(0x6c);
+
+    // Terrain can already have stopped the descent before the animation
+    // switches to landing. Treat a press on that tick as a full ground jump.
+    const bool landed=p.at(0x58)>0 &&
+        (p.at(0x64)==1 ||
+         (invoke(0x00431d60,p,ctx,{0x2c,p.at(8),p.at(0xc)+4}) &&
+          !invoke(0x00431f90,p,ctx,{0x2c,p.at(8),p.at(0xc)}) &&
+          !invoke(0x004320c0,p,ctx,{0x2c,p.at(8),p.at(0xc)})));
+    if (landed) {
+      if (!jump_pressed) {
         invoke(0x0040d8c0,p,ctx,{0});
         break;
       }
+      rooster_takeoff();
+    }
+    else if (jump_pressed || space_pressed) {
+      const int lift=std::min(0,p.at(0x6c)/40-8);
+      // An early flap must not reduce the stronger upward jump velocity.
+      p.at(0x58)=std::min(p.at(0x58),lift);
     }
     if (ctx.global(0x0046d4b8) != 0) {
       p.at(0x54) = -8;
@@ -483,6 +480,7 @@ LAB_00406591:
       p.at(0x88) = 1;
     }
     break;
+  }
   case 0xb:
     if ((ctx.global(0x0046d4b8) != 0) || (ctx.global(0x0046d4bc) != 0)) {
       invoke(0x0040d760,p,ctx,{0});

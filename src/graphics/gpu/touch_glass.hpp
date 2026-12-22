@@ -6,10 +6,23 @@ inline constexpr char touch_glass_fragment[]=R"glsl(#version 130
 uniform sampler2D Texture;
 uniform sampler2D Scene;
 uniform vec2 SceneScale;
+uniform vec2 PadCenter;
+uniform vec2 PadScale;
+uniform vec2 PadTilt;
 in vec4 TEX0;
 out vec4 FragColor;
 void main(){
-    vec4 mask=texture(Texture,TEX0.xy);
+    vec2 atlas=TEX0.xy;
+    vec2 local=(atlas-PadCenter)*PadScale;
+    float pressure=0.0;
+    if(max(abs(local.x),abs(local.y))<80.0 && dot(PadTilt,PadTilt)>0.0){
+        float tilt=dot(local,PadTilt)/70.0;
+        local.y-=tilt*1.2+max(abs(PadTilt.x),abs(PadTilt.y))*0.35;
+        local*=1.0+tilt*0.015;
+        atlas=PadCenter+local/PadScale;
+        if(dot(local,local)>225.0)pressure=clamp(tilt,0.0,1.0);
+    }
+    vec4 mask=textureLod(Texture,atlas,0.0);
     if(mask.a<0.002)discard;
     if(mask.r<0.002){
         FragColor=vec4(0.04,0.075,0.14,mask.a);
@@ -32,6 +45,7 @@ void main(){
     // A translucent blue-grey body, with distinct teal and coral action keys.
     float band=floor((mask.b*255.0+16.0)/96.0);
     float press=clamp((mask.b*255.0-band*96.0)/63.0,0.0,1.0);
+    press=max(press,pressure);
     vec3 tint=vec3(0.105,0.20,0.355);
     vec3 ink=vec3(1.0,0.988,0.945);
     float amount=0.46+0.15*luma;
@@ -51,7 +65,7 @@ void main(){
     glass*=1.0+min(relief,0.0)*0.95;
     glass=mix(glass,mix(ink,vec3(1.0),0.52),max(relief,0.0)*0.84);
     vec2 px=1.0/vec2(textureSize(Texture,0));
-    vec2 shadow=TEX0.xy-vec2(0.0,1.25)*px;
+    vec2 shadow=atlas-vec2(0.0,1.25)*px;
     float shade=textureLod(Texture,shadow,0.0).g*0.5;
     shade+=textureLod(Texture,shadow+vec2(px.x,0.0),0.0).g*0.25;
     shade+=textureLod(Texture,shadow-vec2(px.x,0.0),0.0).g*0.25;

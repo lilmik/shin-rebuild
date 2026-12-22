@@ -19,6 +19,28 @@ namespace shin {struct LevelRuntimeTestAccess {
   for(int i=0;i<500;++i){now+=16;f.origin_x=cx-std::clamp(cx-320,0,std::max(0,int(r.scene_.map.width)*32-f.width));f.origin_y=cy;r.pan_scene_view(f);int view=cx-f.origin_x;if(i)require(std::abs(view-previous)<=6);previous=view;}
   require(r.camera_x()==cx&&r.camera_y()==cy); // Rendering must not alter physics/activation coordinates.
   std::cerr<<"cast="<<left<<","<<right<<" view="<<previous<<","<<previous+f.width<<"\n";require(left>=previous&&right<=previous+f.width);
+  if(stage==0){
+   r.mobile_safe_camera(f.width,320);
+   r.dialogues_=Level1Dialogues{};
+   const int normal=r.view_left(f.width);
+   require(std::abs(previous-normal)>6);
+   for(int i=0;i<250;++i){
+    now+=16;f.origin_x=cx-normal;f.origin_y=cy;
+    r.pan_scene_view(f);
+    const int view=cx-f.origin_x;
+    require(std::abs(view-previous)<=6);
+    previous=view;
+   }
+   require(previous==normal && !r.scene_panning_);
+   int last=0,velocity=0;
+   for(int x=270;x<400;x+=7){
+    r.scene_.camera.pixel_x=x;
+    const int view=r.view_left(f.width),step=view-last;
+    require(step>=0 && step<=7 && std::abs(step-velocity)<=2);
+    last=view;velocity=step;
+   }
+   r.scene_.camera.pixel_x=cx;
+  }
   IndexedSurface expected(1280,720);expected.origin_x=320;expected.origin_y=120;expected.blit(a.image("evframe.app"),0,0,false);
   f.origin_x=-237;f.origin_y=189;f.clear(99);r.draw_story_panel(f,{{"evframe.app",0,0,false}});
   require(f.pixels==expected.pixels);require(f.origin_x==-237&&f.origin_y==189);

@@ -1,5 +1,6 @@
 #pragma once
 #include "touch_labels.hpp"
+#include "../graphics/lightning.hpp"
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
@@ -52,12 +53,7 @@ class TouchArt {
         return rounded(v,u-37,6,4,1.7f)<=0 ||
                (u>=40 && u<=58 && v<=std::min(14.f,59.5f-u));
     }
-    static Color cap(float x,float y,unsigned dir,float amount){
-        const int dx=int((dir>>1)&1)-int(dir&1),dy=int((dir>>3)&1)-int((dir>>2)&1);
-        const float pressure=(x*dx+y*dy)*amount/70;
-        y-=pressure*1.2f+amount*.35f;
-        x*=1+pressure*.015f;
-        y*=1+pressure*.015f;
+    static Color cap(float x,float y){
         const float u=std::max(std::abs(x),std::abs(y)),v=std::min(std::abs(x),std::abs(y));
         if(arrow(u,v))return ink;
         const float r2=x*x+y*y;
@@ -65,7 +61,7 @@ class TouchArt {
             const float edge=std::sqrt(r2)-15;
             return glass(-5,-y/15,0,-x/15) + (edge>-.8f ? 0x00200000u : 0u);
         }
-        return glass(cross(x,y),y/70,pressure,x/70);
+        return glass(cross(x,y),y/70,0,x/70);
     }
     template<class Sample> void raster(float cx,float cy,float w,float h,float scale,Sample sample){
         const int x0=std::max(0,int(cx-w)),y0=std::max(0,int(cy-h));
@@ -109,14 +105,8 @@ class TouchArt {
     }
 public:
     TouchArt(std::vector<Color>& pixels,int w,int h):pixels_(pixels),width_(w),height_(h){}
-    void rocker(float cx,float cy,float diameter,unsigned mask){
-        unsigned dir=mask&15;
-        float amount=dir?((mask&(1u<<11))?.55f:1.f):0.f;
-        if(!dir && (mask>>16)){dir=(mask>>12)&15;amount=(mask>>16)==1?.38f:-.16f;}
-
-        raster(cx,cy,diameter/2,diameter/2,diameter/160,[=](float x,float y){
-            return cap(x,y,dir,amount);
-        });
+    void rocker(float cx,float cy,float diameter){
+        raster(cx,cy,diameter/2,diameter/2,diameter/160,cap);
     }
     void button(float cx,float cy,float w,float h,int i,bool on){
         const bool action=i<6;
@@ -132,13 +122,11 @@ public:
                 return glass(rounded(x,y,37,14,14),y/14,on,x/37);
             }
             const float u=x/1.3f,v=(y+6)/1.3f;
-            // Preserve the approved up arrow, speed lines and lightning silhouette.
+            // Up arrow and speed lines.
             const bool jump=(v>=-11 && v<=1 && std::abs(u)<(v+11)*11/12)||
                 (v>=0 && v<=6 && std::abs(u)<4)||(v>8 && v<10 && std::abs(u)<4)||
                 (std::abs(std::abs(u)-8)<1 && v>4 && v<7);
-            const bool bolt=(v>=-11 && v<=2 && u>=2-(v+11)*12/13 && u<5-(v+11)*.5f)||
-                (v>=-3 && v<=11 && u>=-2-(v-2)*2/9 && u<=10-(v+3));
-            const bool symbol=i==5?jump:bolt;
+            const bool symbol=i==5?jump:lightning_contains(u,(y+6.6f)/1.3f);
             if(symbol)return ink|palette;
             return glass(std::sqrt(x*x+y*y)-30,y/30,on,x/30)|palette;
         });

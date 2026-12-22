@@ -15,6 +15,7 @@ struct PlayerPayload {
  void grant_damage_immunity(){immunity_remaining_ms=damage_immunity_ms;at(0xb8)=100;}
  void sync_damage_immunity(unsigned now,bool freeze=false){if(immunity_clock_valid&&!freeze){unsigned dt=now-immunity_clock_ms;immunity_remaining_ms=dt>=immunity_remaining_ms?0:immunity_remaining_ms-dt;}immunity_clock_ms=now;immunity_clock_valid=true;at(0xb8)=int((immunity_remaining_ms*100+damage_immunity_ms-1)/damage_immunity_ms);}
 
+ const int& at(unsigned offset)const{if(offset%4||offset>=0x110)throw std::out_of_range("player field");return words[offset/4];}
  int& at(unsigned offset){if(offset%4||offset>=0x110)throw std::out_of_range("player field");return words[offset/4];}
 };
 // Required host contract. address IDs are recovered dependencies, not callable native pointers.

@@ -12,7 +12,7 @@ public:
  bool tick(const InputState&input,PlayerPayload&p,AssetStore&assets,IndexedSurface&frame){
   constexpr const char* names[]={"ball.app","wbomb.app","item_m.app","item_f.app","item_si.app","item_ym.app","item_fr.app","item_w.app"};
   constexpr unsigned fields[]={0xe0,0xe4,0xc8,0xcc,0xd0,0xd4,0xd8,0xdc};
-  for(int i=0;i<8;++i)for(int count=0;count<p.at(fields[i]);++count)frame.blit(assets.image(names[i]),100+count*10,100+i*40);
+  for(int i=0;i<8;++i)for(int count=0;count<p.at(fields[i]) && 100+count*10+frame.origin_x<frame.width;++count)frame.blit(assets.image(names[i]),100+count*10,100+i*40);
   frame.blit(assets.image("arrow.app"),60,100+choice_*40);
   bool enter=input.read(0x46d4ec)!=0;
   if(enter)enter_=true;

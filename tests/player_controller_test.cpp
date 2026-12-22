@@ -15,7 +15,36 @@ struct Host final:shin::PlayerContext {
 };
 void check(bool v){if(!v)throw std::runtime_error("controller assertion");}
 shin::PlayerPayload base(int state=0){shin::PlayerPayload p;p.at(0x5c)=state;p.at(8)=100;p.at(0xc)=100;p.at(0x24)=1;p.at(0x28)=100;p.at(0x88)=1;return p;}
+static void rooster_landing(){
+ Host h;
+ auto p=base(10);
+ p.at(12)=300;
+ p.at(0x94)=1;
+ p.at(0x58)=3;
+ // Release in flight, then jump on the first tick that touches the ground.
+ h.ground=0;
+ shin::update_player(p,h);
+ check(!p.at(0x94));
+ h.ground=1;
+ h.global(0x46d4b0)=1;
+ shin::update_player(p,h);
+ check(p.at(0x5c)==10&&p.at(0x58)==-14&&p.at(0x6c)==0);
+ h.ground=0;
+ h.global(0x46d4b0)=0;
+ shin::update_player(p,h);
+ h.global(0x46d4b0)=1;
+ shin::update_player(p,h);
+ check(p.at(0x58)==-12); // An early second tap cannot cut the ascent short.
+ for(int frame:{1,5}){
+  auto landed=base(8);
+  landed.at(0x20)=frame;
+  h.ground=1;
+  shin::update_player(landed,h);
+  check(landed.at(0x5c)==10&&landed.at(0x58)==-14);
+ }
+}
 int main(){
+ rooster_landing();
  {Host h;auto p=base();h.global(0x46d4b0)=1;shin::update_player(p,h);check(p.at(0x5c)==2&&p.at(0x58)==-14&&p.at(0xc)==86&&p.at(0x94)==1);}
  {Host h;h.ground=0;auto p=base();shin::update_player(p,h);check(p.at(0x5c)==2&&p.at(0x58)==5&&p.at(0xc)==105);}
  {Host h;auto p=base(2);p.at(0x58)=3;shin::update_player(p,h);check(p.at(0x5c)==5&&p.at(0x58)==1);}

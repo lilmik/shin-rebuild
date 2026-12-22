@@ -30,6 +30,12 @@ target_link_libraries(shin_portable PRIVATE shin_game ${SHIN_MIXER_TARGET} ${SHI
 set_target_properties(shin_portable PROPERTIES OUTPUT_NAME SHIN MACOSX_BUNDLE_INFO_PLIST "${CMAKE_CURRENT_SOURCE_DIR}/Info.plist.in" MACOSX_BUNDLE_BUNDLE_NAME "蜡笔小新1-重构版" MACOSX_BUNDLE_GUI_IDENTIFIER "org.libaichuan.shin-rebuild" MACOSX_BUNDLE_SHORT_VERSION_STRING "0.3.37" MACOSX_BUNDLE_BUNDLE_VERSION "0.3.37")
 install(TARGETS shin_portable BUNDLE DESTINATION . RUNTIME DESTINATION .)
 
+if(NOT CMAKE_CROSSCOMPILING AND NOT IOS)
+ add_executable(sdl_cheat_controls_test ../../tests/sdl_cheat_controls_test.cpp)
+ target_link_libraries(sdl_cheat_controls_test PRIVATE shin_game ${SHIN_SDL_TARGET})
+ add_test(NAME sdl_cheat_controls COMMAND sdl_cheat_controls_test)
+endif()
+
 if(IOS)
  include("${CMAKE_CURRENT_SOURCE_DIR}/../ios/bundle.cmake")
 endif()

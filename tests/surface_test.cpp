@@ -10,5 +10,21 @@ int main(){
  check(dest.pixels==std::vector<std::uint8_t>({3,0xfe,1,6,5,4}));
  dest.clear(9);dest.blit(source,0,-1,false);
  check(dest.pixels==std::vector<std::uint8_t>({4,5,6,9,9,9}));
+ // Compare the row fast path with the general true-colour path, including
+ // negative source positions, clipped destinations and keyed pixels.
+ for(bool keyed:{false,true})for(int x=-3;x<4;++x)for(int y=-2;y<3;++y)
+  for(int sx=-1;sx<=1;++sx)for(int sy=-1;sy<=1;++sy){
+   shin::IndexedSurface fast(4,3,9),reference(4,3,9);
+   reference.border_rgb.resize(reference.pixels.size());
+   fast.blit(source,x,y,keyed,sx,sy,3,2);
+   reference.blit(source,x,y,keyed,sx,sy,3,2);
+   check(fast.pixels==reference.pixels);
+  }
+ dest.clear(0);
+ dest.blit_player(source,0,0,false);
+ dest.clear(9);
+ dest.blit_player(source,0,0,false);
+ dest.flush_player();
+ check(dest.pixels==source.pixels && dest.player_draws.empty());
  std::cout<<"indexed surface clipping/key/flip passed\n";
 }

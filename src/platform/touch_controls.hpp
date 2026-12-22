@@ -51,20 +51,13 @@ public:
         return true;
     }
 
-    void controller(bool connected){
-        if(connected==connected_)return;
-        connected_=connected;
-        hidden_=false;
-        clear();
-    }
     bool hidden()const{return hidden_;}
     std::vector<Button> buttons()const{
-        if(hidden_)return {};
-        return {layout_.begin(),layout_.begin()+(connected_?10:9)};
+        return {layout_.begin(),layout_.end()};
     }
     void clear(){
         fingers_.clear();
-        // Rotation, focus loss and controller changes cancel the rebound too.
+        // Rotation and focus loss cancel the rebound too.
         direction_=previous_=0;
         changed_=0;
     }
@@ -72,9 +65,9 @@ public:
         if(!down){fingers_.erase(id);return;}
         if(fingers_.count(id)){move(id,x,y);return;}
         // Consume the whole gesture on both transitions, including later motion.
-        if(hidden_ || (connected_ && contains(layout_[9],x,y))){
+        if(contains(layout_[9],x,y)){
             hidden_=!hidden_;
-            clear();
+            fingers_[id]={false,hide_key};
             return;
         }
         const float dx=x*width_-cx_,dy=y*height_-cy_;
@@ -84,7 +77,7 @@ public:
     }
     void move(int64_t id,float x,float y){
         auto it=fingers_.find(id);
-        if(it==fingers_.end() || hidden_)return;
+        if(it==fingers_.end() || it->second.key==hide_key)return;
         auto& finger=it->second;
         if(!finger.pad){
             finger.key=0;
@@ -101,6 +94,7 @@ public:
         finger.key=std::abs(dx)>std::abs(dy)?(dx<0?37:39):(dy<0?38:40);
     }
     bool held(unsigned key)const{
+        if(key==hide_key)return false;
         for(const auto& entry:fingers_)if(entry.second.key==key)return true;
         return false;
     }
@@ -108,7 +102,7 @@ public:
     // The low four bits select the arms. Brief intermediate poses give the
     // rocker travel and rebound without changing the timing of game input.
     uint32_t state_mask(uint32_t now=0){
-        unsigned mask=connected_?1u<<10:0;
+        unsigned mask=0;
         for(int i=0;i<9;++i)if(held(layout_[i].key))mask|=1u<<i;
         const unsigned direction=mask&15;
         if(direction!=direction_){
@@ -121,15 +115,47 @@ public:
         return mask;
     }
 
+    // Only button bits affect the texture. Rocker movement is sampled on the GPU.
+    static constexpr unsigned button_bits=0x1f0;
+    struct RockerPose { float x,y,sx,sy,dx,dy; };
+    RockerPose pose(unsigned mask)const{
+        unsigned dir=mask&15;
+        float amount=dir?((mask&(1u<<11))?.55f:1.f):0.f;
+        if(!dir && (mask>>16)){dir=(mask>>12)&15;amount=(mask>>16)==1?.38f:-.16f;}
+        return {cx_/width_,cy_/height_,160*width_/diameter_,160*height_/diameter_,
+                (int((dir>>1)&1)-int(dir&1))*amount,
+                (int((dir>>3)&1)-int((dir>>2)&1))*amount};
+    }
     void paint(std::vector<uint32_t>& out,int w,int h,unsigned mask)const{
         out.assign(size_t(w)*h,0);
         if(hidden_)return;
         TouchArt art(out,w,h);
-        art.rocker(cx_*w/width_,cy_*h/height_,diameter_*w/width_,mask);
-        for(int i=4;i<(connected_?10:9);++i){
+        art.rocker(cx_*w/width_,cy_*h/height_,diameter_*w/width_);
+        for(int i=4;i<10;++i){
             auto b=layout_[i];
             art.button((b.x+b.w/2)*w,(b.y+b.h/2)*h,b.w*w,b.h*h,i,mask&(1u<<i));
         }
+    }
+    struct Region { int x,y,w,h; };
+    // Include the feathered edge and pressed offset of the changed button.
+    Region repaint(std::vector<uint32_t>& out,int w,int h,uint32_t before,uint32_t mask)const{
+        const auto diff=before^mask;
+        if(!hidden_ && out.size()==size_t(w)*h && diff && !(diff&(diff-1)) && (diff&button_bits)){
+            int i=4;
+            while((1u<<i)!=diff)++i;
+            const auto& b=layout_[i];
+            const float x=(b.x+b.w/2)*w,y=(b.y+b.h/2)*h;
+            const float rx=(i<6 ? b.h*h*.51f : b.w*w*41/78)+1;
+            const float ry=(i<6 ? b.h*h*.51f : b.w*w*20/78)+1;
+            const int l=std::max(0,int(x-rx)),r=std::min(w,int(std::ceil(x+rx)));
+            const int t=std::max(0,int(y-ry)),bottom=std::min(h,int(std::ceil(y+ry)));
+            for(int j=t;j<bottom;++j)
+                std::fill(out.begin()+size_t(j)*w+l,out.begin()+size_t(j)*w+r,0);
+            TouchArt(out,w,h).button(x,y,b.w*w,b.h*h,i,mask&diff);
+            return {l,t,r-l,bottom-t};
+        }
+        paint(out,w,h,mask);
+        return {0,0,w,h};
     }
     std::vector<uint32_t> pixels(int w=960,int h=540){
         std::vector<uint32_t> out;
@@ -142,7 +168,7 @@ private:
     std::array<Button,10> layout_{};
     int width_=0,height_=0;
     float left_=0,right_=0,cx_=0,cy_=0,radius_=0,diameter_=0;
-    bool connected_=false,hidden_=false;
+    bool hidden_=false;
     unsigned previous_=0,direction_=0;
     uint32_t changed_=0;
     static bool contains(const Button& b,float x,float y){

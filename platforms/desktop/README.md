@@ -18,6 +18,8 @@ Output is `build/macos-universal/platforms/desktop/SHIN.app`. The script include
 
 Both packages include the runtime assets. For development, pass `--assets /path/to/assets`. Keep `RESOURCE.RES`, `RESOURCE/`, `bgm/`, `_inmm.ini`, and `overrides/` together.
 
+Press F9 (Fn + F9 on some Macs) or the left shoulder button on an SDL controller to toggle the cheat menu. Up and Down select an option. Navigation skips disabled rows and includes Back. Press Enter or A to confirm or cycle the points per extra life. Left and Right also change the interval. Esc or B closes the dialog. Confirming the unlock option twice saves all stages and minigames. Transformations are disabled in stages 3 and 4.
+
 Arrow keys move/select; Space attacks/flips/strikes; Enter confirms/pauses; F6 exits a minigame; F10 switches GPU nearest/linear/xBRZ; F11 toggles fullscreen; Esc returns from menus. Controllers use SDL mappings and the right trigger switches filters. macOS function keys may need Fn.
 
 `--stage 1..7`, `--boss-stage 1..7` (10 of each weapon), `--fresh-start`, `--windowed`, `--frames N`, `--scene menu`, `--verify-assets`, `--help` are supported. Fresh starts and debug stage entries keep progress in memory and leave existing saves untouched. Settings and logs use SDL's per-user application directory; saves are not written beside the executable.

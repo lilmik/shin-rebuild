@@ -13,6 +13,7 @@
 #include "game/options.hpp"
 #include "game/settings.hpp"
 #include "game/level_runtime.hpp"
+#include "game/cheat_menu.hpp"
 #include "game/level1_cutscenes.hpp"
 #include "game/stage_intro.hpp"
 #include "platform/game_audio.hpp"
@@ -56,7 +57,9 @@ int main(int argc,char** argv){
   std::unique_ptr<shin::LevelRuntime> level;
   std::unique_ptr<shin::StageIntro> level_intro;
   int ticks=0;const auto host_started=std::chrono::steady_clock::now();
-  auto now_ms=[&](){return headless?unsigned(ticks*16):unsigned(std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now()-host_started).count());};
+  shin::CheatMenu cheats;
+  auto host_ms=[&](){return headless?unsigned(ticks*16):unsigned(std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now()-host_started).count());};
+  auto now_ms=[&](){return cheats.game_time(host_ms());};
   bool standalone_bonus=false;bool quit=false;std::string pending,scene="splash";
   struct KeyEvent{int tick;unsigned key;bool pressed;};std::vector<KeyEvent> events;
   if(!script_path.empty()){
@@ -71,7 +74,7 @@ int main(int argc,char** argv){
   shin::SpeedConfig speed;int scrolling_mode=0;
   const auto progress_path=(_wgetenv(L"LOCALAPPDATA")?std::filesystem::path(_wgetenv(L"LOCALAPPDATA"))/L"SHIN_Rebuild":application_dir/L"saves")/L"progress.dat";shin::ProgressSave progress;if(!fresh_start)progress.load(progress_path);
   bool save_pending=false,save_warned=false;
-  auto save_progress=[&]{std::string error;save_pending=!progress.try_save(progress_path,error);if(save_pending&&!save_warned){save_warned=true;if(window)MessageBoxW(window->handle(),L"存档写入失败，当前进度仍保留在内存中。退出时会重试，请检查保存目录权限和剩余空间。",L"蜡笔小新1-重构版",MB_OK|MB_ICONWARNING);}};
+  auto save_progress=[&]{if(headless)return;std::string error;save_pending=!progress.try_save(progress_path,error);if(save_pending&&!save_warned){save_warned=true;if(window)MessageBoxW(window->handle(),L"存档写入失败，当前进度仍保留在内存中。退出时会重试，请检查保存目录权限和剩余空间。",L"蜡笔小新1-重构版",MB_OK|MB_ICONWARNING);}};
   const auto settings_path=settings_override.empty()?application_dir/"shin_speed.dat":std::filesystem::path(settings_override);
   std::ifstream speed_file(settings_path,std::ios::binary);
   if(!speed_file)speed_file.open(std::filesystem::path(archive).parent_path()/"RESOURCE"/"speed.dat",std::ios::binary);
@@ -192,13 +195,26 @@ int main(int argc,char** argv){
    if(window){auto size=window->client_size();auto layout=shin::ViewportLayout::for_client(size[0],size[1]);viewport=layout;if(frame.width!=layout.logical_width||frame.height!=layout.logical_height){frame=shin::IndexedSurface(layout.logical_width,layout.logical_height);frame.origin_x=layout.origin_x;frame.origin_y=layout.origin_y;}}
    for(const auto& e:events)if(e.tick==ticks)silent_input.message(e.pressed?0x100:0x101,e.key);
    unsigned updates=1;
-   const bool gameplay=level&&!level_intro&&!level->paused()&&!level->game_over()&&(scene=="level1"||scene.rfind("stage_",0)==0);
+   // LevelRuntime can outlive its scene. Never apply items to a stale level
+   // while choosing a stage or browsing menus.
+   const bool selecting=scene=="stage_select";
+   const bool stage=scene=="level1"||(!selecting&&scene.rfind("stage_",0)==0);
+   const bool gameplay=stage&&level&&!level_intro&&!level->paused()&&!level->game_over();
+   const bool in_level=gameplay&&!standalone_bonus&&level->player_control_available();
+   const shin::CheatInput controls{
+    pressed(shin::InputState::key_address(VK_F9)),pressed(0x46d4b0),pressed(0x46d4b4),
+    pressed(0x46d4b8),pressed(0x46d4bc),pressed(0x46d4ec),pressed(0x46d4f0)
+   };
+   const bool save=cheats.update(controls,scene=="main_menu"||selecting||in_level,
+                                 in_level?level.get():nullptr,progress,
+                                 selecting?select.get():nullptr,host_ms());
+   if(save&&!fresh_start)save_progress();
    if(window){auto elapsed=std::chrono::duration_cast<std::chrono::nanoseconds>(frame_started-measured_start).count();updates=update_clock.due(elapsed,gameplay&&speed.speed_value!=16?std::int64_t(std::clamp(speed.speed_value,1,209))*1000000:shin::UpdateClock::display_ns);}
-   if(window&&!window->input().active&&!std::getenv("SHIN_GPU_BENCHMARK")){updates=0;update_clock.reset();}
+   if(cheats.blocking()||(window&&!window->input().active&&!std::getenv("SHIN_GPU_BENCHMARK"))){updates=0;update_clock.reset();}
    for(unsigned i=0;i<updates;++i){scheduler.tick();++simulation_updates;if(quit)break;}
    if(trace&&level)trace<<ticks<<","<<scene<<","<<level->player.at(8)<<","<<level->player.at(12)<<","<<level->player.at(0x5c)<<","<<level->player.at(0x8c)<<","<<level->player.at(0x70)<<","<<level->camera_x()<<","<<level->camera_y()<<","<<level->completed()<<","<<pressed(0x46d4b0)<<","<<pressed(0x46d4b4)<<","<<pressed(0x46d4b8)<<","<<pressed(0x46d4bc)<<","<<pressed(0x46d4e8)<<","<<pressed(0x46d4ec)<<","<<pressed(0x46d4f0)<<"\n";
    audio.set_music_volume(level&&(level_intro||level->cinematic_active())&&(scene=="level1"||scene=="level1_intro"||scene=="stage2_intro"||scene=="flying_intro"||scene.rfind("stage_",0)==0)?0.50f:0.75f);
-   if(window){auto&display=dedication_active?dedication_frame:frame;window->present(display.pixels.data(),palette,display.width,display.height,display.border_rgb.empty()?nullptr:display.border_rgb.data());++presentations;}++ticks;
+   if(window){const auto& display=dedication_active?dedication_frame:cheats.display(frame,palette);window->present(display.pixels.data(),palette,display.width,display.height,display.border_rgb.empty()?nullptr:display.border_rgb.data());++presentations;}++ticks;
    if(!headless||timed_headless){
     auto interval=window?std::chrono::nanoseconds(shin::UpdateClock::display_ns):std::chrono::nanoseconds(std::int64_t(std::clamp(speed.speed_value,1,209))*1000000);
     display_deadline+=interval;
@@ -211,7 +227,7 @@ int main(int argc,char** argv){
    }
   }
   if(save_pending&&!fresh_start)save_progress();
-  if(!output.empty())save_frame(output,frame,palette);
+  if(!output.empty())save_frame(output,cheats.display(frame,palette),palette);
   if(level)std::cout<<"player="<<level->player.at(8)<<","<<level->player.at(12)<<" camera="<<level->camera_x()<<","<<level->camera_y()<<"\n";
   std::cout<<"updates="<<ticks<<" scene="<<scene<<" speed_ms="<<std::clamp(speed.speed_value,1,209)<<"\n";
   if(!frame_times.empty()){std::sort(frame_times.begin(),frame_times.end());double elapsed=std::chrono::duration<double>(std::chrono::steady_clock::now()-measured_start).count();std::cout<<"simulation_updates="<<simulation_updates<<" presentations="<<presentations<<" elapsed_s="<<elapsed<<" frame_p50_ms="<<frame_times[frame_times.size()/2]<<" frame_p95_ms="<<frame_times[frame_times.size()*95/100]<<"\n";}
