@@ -2,6 +2,10 @@ name: Desktop and console packages
 on:
   workflow_dispatch:
     inputs:
+      local_macos:
+        description: Skip macOS when packaging Universal locally
+        type: boolean
+        default: false
       upload_release:
         description: Upload verified builds to the existing v0.4.0 draft
         type: boolean
@@ -15,7 +19,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        runner: [ubuntu-24.04, ubuntu-24.04-arm, macos-15]
+        runner: ${{ fromJSON(inputs.local_macos && '["ubuntu-24.04","ubuntu-24.04-arm"]' || '["ubuntu-24.04","ubuntu-24.04-arm","macos-15"]') }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 45
     steps:
@@ -91,8 +95,8 @@ jobs:
           echo '748519d200519db18e9fd00c332ac32f5411e41230258291e89953a76c1f7155  banner.tar.gz' | sha256sum -c -
           unzip -j makerom.zip '*makerom'
           tar xf banner.tar.gz
-          chmod +x makerom
-          "$(find . -type f -name bannertool -print -quit)" makebanner -i banner.png -a banner.wav -o SHIN.bnr
+          chmod +x makerom bannertool-1.2.3-linux/bannertool
+          ./bannertool-1.2.3-linux/bannertool makebanner -i banner.png -a banner.wav -o SHIN.bnr
           ./makerom -f cia -o SHIN.cia -target t -exefslogo -rsf ../../platforms/3ds/shin.rsf -elf SHIN.elf -icon SHIN.smdh -banner SHIN.bnr -DAPP_ROMFS=romfs -ver 64
           cd ../..
           python3 platforms/3ds/verify.py --cia

@@ -1,4 +1,4 @@
-[下载 0.3.39](https://github.com/lilmik/shin-rebuild/releases/tag/v0.3.39) · [各平台状态](CURRENT_STATUS.md) · [更新日志](CHANGELOG.md)
+[下载 0.4.0](https://github.com/lilmik/shin-rebuild/releases/tag/v0.4.0) · [各平台状态](CURRENT_STATUS.md) · [更新日志](CHANGELOG.md)
 
 # SHIN Rebuild · 蜡笔小新初代重建
 
@@ -10,7 +10,7 @@
 
 ## 当前版本
 
-**0.3.39** 新增 iOS 和 iPadOS 通用版，支持 iPhone Duo 内外屏切换和大屏触控布局。鸿蒙版请下载 [0.3.38](https://github.com/lilmik/shin-rebuild/releases/tag/v0.3.38)。macOS 通用版请下载 [0.3.37](https://github.com/lilmik/shin-rebuild/releases/tag/v0.3.37)。Windows、Linux、Android、Switch 和 3DS 请下载 [0.3.36](https://github.com/lilmik/shin-rebuild/releases/tag/v0.3.36)。
+**0.4.0** 统一各平台版本，加入[官方金手指](#官方金手指)，更新移动端触控按键，改善跑跳和画面平移时的流畅度。各平台安装包见[下载页](https://github.com/lilmik/shin-rebuild/releases/tag/v0.4.0)。
 
 | 平台 | 文件与运行方式 |
 | --- | --- |
@@ -20,7 +20,7 @@
 | HarmonyOS NEXT 5.0.4+ | ARM64 HAP 未签名，需自行配置调试签名后安装。见[真机调试说明](platforms/MOBILE_README.md) |
 | Linux x86_64 / ARM64 | 用 `uname -m` 区分 x86_64 和 aarch64，给对应 AppImage 增加执行权限后运行 |
 | Android ARM64 | APK 采用项目现有测试签名。已安装其他签名的版本时请先备份存档 |
-| Switch | NRO 用于自制应用启动器，NSP 用于支持安装自制应用的环境 |
+| Switch | NRO，用自制应用启动器打开 |
 | 3DS | 3DSX 可直接在 Azahar 中打开，CIA 用于安装。详见 [按键与构建说明](platforms/3ds/README.md) |
 
 3DS 版内置 OpenDSP。使用 Azahar 时建议将模拟速度保持在 100%，过低的速度限制可能导致声音断续。
