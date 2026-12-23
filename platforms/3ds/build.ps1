@@ -27,7 +27,6 @@ try {
         if ($LASTEXITCODE) { throw "OpenDSP checkout failed" }
     }
     if ((git -C $dsp rev-parse HEAD) -ne $commit) { throw "Expected OpenDSP $commit in $dsp" }
-    $makerom = Get-VerifiedTool "makerom" "https://github.com/3DSGuy/Project_CTR/releases/download/makerom-v0.19.0/makerom-v0.19.0-win_x86_64.zip" "88df4455e60556374e202d507f54ee03fac7493ec9554ab853157524b6d69db0" "makerom.exe" "4cf0431e7c0a4fa82c85863e9f9411b120d9d7b208cb2b9a074a28ae02d3a787"
     $banner = Get-VerifiedTool "bannertool" "https://github.com/carstene1ns/3ds-bannertool/releases/download/1.2.3/bannertool-1.2.3-windows.zip" "d0f277bd875e2ad411844378155d27afe124780fcccbd81d9a594e886e2dd3c4" "bannertool-1.2.3-windows/bannertool.exe" "2a3e0cfb57b51f4101f3c0af3e606d6d6062549fc2230bfe9753eb511983e2e7"
     python platforms/3ds/prepare.py
     if ($LASTEXITCODE) { throw "3DS staging failed" }
@@ -39,7 +38,7 @@ try {
         & $banner makebanner -i banner.png -a banner.wav -o SHIN.bnr
         if ($LASTEXITCODE) { throw "3DS banner creation failed" }
         # CIA version 0.4.0 = (4 << 4).
-        & $makerom -f cia -o SHIN.cia -target t -exefslogo -rsf ../../platforms/3ds/shin.rsf -elf SHIN.elf -icon SHIN.smdh -banner SHIN.bnr -DAPP_ROMFS=romfs -ver 64
+        docker run --rm -v "$root/platforms/3ds:/work/platforms/3ds:ro" -v "$root/build/ctr:/work/build/ctr" -w /work/build/ctr $image bash ../../platforms/3ds/make_cia.sh
         if ($LASTEXITCODE) { throw "CIA packaging failed" }
     } finally {
         Pop-Location

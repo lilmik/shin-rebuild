@@ -22,7 +22,7 @@
 
 ## 构建
 
-从项目根目录使用 Windows x64 PowerShell 运行。需要 Git、Python、Docker Desktop 的 Linux 容器模式和项目的 assets 目录。首次构建获取指定提交的 OpenDSP、makerom 0.19.0 和 bannertool 1.2.3，校验打包工具的 SHA-256 后生成两种格式。
+从项目根目录使用 Windows x64 PowerShell 运行。需要 Git、Python、Docker Desktop 的 Linux 容器模式和项目的 assets 目录。首次构建获取指定提交的 OpenDSP、makerom 0.19.0 和 bannertool 1.2.3，校验 bannertool 的 SHA-256。脚本从固定提交编译 makerom，消除工具自身版本宏与游戏次版本索引的重名冲突。
 
 ```powershell
 python -m pip install --target build/ctr-tools Pillow==11.3.0 imageio-ffmpeg==0.6.0

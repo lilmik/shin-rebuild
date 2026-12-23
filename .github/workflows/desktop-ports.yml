@@ -89,15 +89,12 @@ jobs:
           python3 platforms/3ds/prepare.py
           docker run --rm -v "$PWD:/work" -w /work devkitpro/devkitarm@sha256:116afba8df8453961de2936ffab20dd441edf4d682856c1ec8b0e53d7ed0bbf5 make -j4 -f platforms/3ds/Makefile package
           cd build/ctr
-          curl -fsSL --retry 3 https://github.com/3DSGuy/Project_CTR/releases/download/makerom-v0.19.0/makerom-v0.19.0-ubuntu_x86_64.zip -o makerom.zip
           curl -fsSL --retry 3 https://github.com/carstene1ns/3ds-bannertool/releases/download/1.2.3/bannertool-1.2.3-linux.tar.gz -o banner.tar.gz
-          echo '287b809dec064e0ad597e3d272c49ecb7eed41693d5ee6fef9d8a8aa24c2497e  makerom.zip' | sha256sum -c -
           echo '748519d200519db18e9fd00c332ac32f5411e41230258291e89953a76c1f7155  banner.tar.gz' | sha256sum -c -
-          unzip -j makerom.zip '*makerom'
           tar xf banner.tar.gz
-          chmod +x makerom bannertool-1.2.3-linux/bannertool
+          chmod +x bannertool-1.2.3-linux/bannertool
           ./bannertool-1.2.3-linux/bannertool makebanner -i banner.png -a banner.wav -o SHIN.bnr
-          ./makerom -f cia -o SHIN.cia -target t -exefslogo -rsf ../../platforms/3ds/shin.rsf -elf SHIN.elf -icon SHIN.smdh -banner SHIN.bnr -DAPP_ROMFS=romfs -ver 64
+          bash ../../platforms/3ds/make_cia.sh
           cd ../..
           python3 platforms/3ds/verify.py --cia
           for ext in 3dsx cia; do cp "build/ctr/SHIN.$ext" "dist/SHIN_3DS_0.4.0.$ext"; done
