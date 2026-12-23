@@ -24,7 +24,7 @@ if not {0x01000007,0x0100000c}.issubset(arch):raise ValueError('Both Intel and A
 app=exe.split('/Contents/')[0];prefix=app+'/Contents/Resources/assets/'
 if prefix+"RESOURCE.RES" in appzip.namelist():
  raise SystemExit("Assets already bundled. Use the signed CI application directly.")
-readme="""macOS Universal 0.3.36 — 蜡笔小新1-重构版
+readme="""macOS Universal 0.4.0 — 蜡笔小新1-重构版
 已验证同时包含 arm64 与 x86_64。解压后运行 SHIN.app，macOS 11.0及以上。
 随包提供运行素材，源码许可不涵盖游戏素材。
 应用采用临时本地签名，未进行Developer ID签名和Apple公证，首次运行可能需要在系统设置中允许。

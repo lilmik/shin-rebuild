@@ -40,7 +40,7 @@ runtime="$build/runtime"
 curl -fLsS --retry 4 "https://github.com/AppImage/type2-runtime/releases/download/continuous/runtime-$arch" -o "$runtime"
 echo "$digest  $runtime" | sha256sum -c -
 mksquashfs "$app" "$build/image.sqfs" -noappend -all-root -no-progress -comp gzip
-out="dist/SHIN_Linux_0.3.37-$arch.AppImage"
+out="dist/SHIN_Linux_0.4.0-$arch.AppImage"
 cat "$runtime" "$build/image.sqfs" > "$out"
 chmod +x "$out"
 "$out" --appimage-extract-and-run --help

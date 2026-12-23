@@ -1,6 +1,6 @@
-# 安卓与原生鸿蒙移植（Android 0.3.36 / HarmonyOS 0.3.38）
+# 安卓与原生鸿蒙移植（Android 0.4.0 / HarmonyOS 0.4.0）
 
-Android 继续使用 0.3.36 测试签名 APK。鸿蒙 0.3.38 提供未签名 HAP，安装前需要自己的签名。
+Android 继续使用 0.4.0 测试签名 APK。鸿蒙 0.4.0 提供未签名 HAP，安装前需要自己的签名。
 
 Android 8.0 / API 26 以上、ARM64、OpenGL ES 3.0。横屏离线运行，APK 包含素材和音乐。签名不同的 APK 无法直接覆盖安装，请先备份进度。
 
@@ -28,7 +28,7 @@ DISPLAY 下方始终显示 HIDE，无需连接手柄。点按后只隐藏按键�
 
 `./platforms/android/build.ps1 -Assets /path/to/runtime/assets`
 
-脚本获取固定版本SDL2 2.30.11、SDL2_mixer 2.8.1并本地布置素材，输出根目录旁的SHIN_Android_0.3.27-arm64.apk。已有SDK许可时Gradle可自动安装NDK/CMake。APK仅包含运行库、素材和许可，不包含源码与调试跳转脚本。请勿将build/mobile-assets、rawfile中的素材或证书上传GitHub。
+脚本获取固定版本SDL2 2.30.11、SDL2_mixer 2.8.1并本地布置素材，输出根目录旁的SHIN_Android_0.4.0-arm64.apk。已有SDK许可时Gradle可自动安装NDK/CMake。APK仅包含运行库、素材和许可，不包含源码与调试跳转脚本。请勿将build/mobile-assets、rawfile中的素材或证书上传GitHub。
 
 ## HarmonyOS NEXT 原生工程
 

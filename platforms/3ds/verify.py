@@ -58,7 +58,7 @@ if "--cia" in sys.argv:
     assert blob[tmd:tmd+4] == bytes.fromhex("00010004")
     body = tmd + 0x140
     assert struct.unpack_from(">Q", blob, body+0x4c)[0] == 0x000400000F5B3600
-    assert struct.unpack_from(">HH", blob, body+0x9c) == (1, 1)
+    assert struct.unpack_from(">HH", blob, body+0x9c) == (64, 1)
     ncch = align(tmd+tmd_size)
     content = memoryview(blob)[ncch:ncch+content_size]
     assert hashlib.sha256(content).digest() == blob[body+0x9d4:body+0x9f4]

@@ -75,7 +75,7 @@ static void startup_log(const char* phase,const char* detail="") noexcept{
 }
 int main(){
  SDL_Window*w=nullptr;SDL_Renderer*r=nullptr;SDL_GLContext gpu_context=nullptr;
- startup_log("=== SHIN 0.3.25 startup ===");
+ startup_log("=== SHIN 0.4.0 startup ===");
  try{
  startup_log("romfs_begin");Result mount=romfsInit();if(R_FAILED(mount)){char msg[64];snprintf(msg,sizeof(msg),"romfsInit result=%08x",unsigned(mount));throw std::runtime_error(msg);}
  startup_log("romfs_ready");if(SDL_Init(SDL_INIT_VIDEO|SDL_INIT_AUDIO|SDL_INIT_GAMECONTROLLER)!=0)throw std::runtime_error(SDL_GetError());

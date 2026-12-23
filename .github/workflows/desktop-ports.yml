@@ -1,9 +1,9 @@
-name: Linux and macOS Universal
+name: Desktop and console packages
 on:
   workflow_dispatch:
     inputs:
       upload_release:
-        description: Upload verified builds to the existing v0.3.37 draft
+        description: Upload verified builds to the existing v0.4.0 draft
         type: boolean
         default: false
   push:
@@ -31,7 +31,7 @@ jobs:
         run: |
           bash platforms/desktop/build_macos.sh
           mkdir -p dist
-          ditto -c -k --sequesterRsrc --keepParent build/macos-universal/platforms/desktop/SHIN.app dist/SHIN_macOS_0.3.37_Universal.zip
+          ditto -c -k --sequesterRsrc --keepParent build/macos-universal/platforms/desktop/SHIN.app dist/SHIN_macOS_0.4.0_Universal.zip
       - name: Record file digest
         run: |
           cd dist
@@ -43,9 +43,73 @@ jobs:
           path: dist/*
           compression-level: 0
           if-no-files-found: error
+  ports:
+    if: github.event_name == 'workflow_dispatch'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {port: Windows, runner: windows-2022}
+          - {port: Switch, runner: ubuntu-24.04}
+          - {port: 3DS, runner: ubuntu-24.04}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: mkdir dist
+      - if: matrix.port == 'Windows'
+        run: |
+          cmake -S . -B build -A x64
+          cmake --build build --config Release --target shin_progress --parallel 4
+          mkdir stage
+          Copy-Item build/Release/SHIN_Level1.exe stage/SHIN.exe
+          if ((Get-Item stage/SHIN.exe).VersionInfo.ProductVersion -ne '0.4.0') { throw "Version mismatch" }
+          Copy-Item assets,LICENSE,THIRD_PARTY.md stage -Recurse
+          python tools/generate_release_shortcuts.py stage
+          if ($LASTEXITCODE) { throw "Shortcut generation failed" }
+          7z a -tzip dist/SHIN_Windows_0.4.0.zip ./stage/*
+          7z t dist/SHIN_Windows_0.4.0.zip
+      - if: matrix.port == 'Switch'
+        shell: pwsh
+        run: |
+          ./switch/build_switch.ps1
+          Copy-Item switch/SHIN_MVP.nro dist/SHIN_Switch_0.4.0.nro
+      - if: matrix.port == '3DS'
+        run: |
+          git init -q build/ctr/OpenDSP
+          git -C build/ctr/OpenDSP fetch --depth=1 https://github.com/Cellenseres/OpenDSP.git 5629b9108aa479180bc54d9f4a42cfa1466b4b59
+          git -C build/ctr/OpenDSP checkout --detach FETCH_HEAD
+          python3 -m pip install --target build/ctr-tools pillow imageio-ffmpeg
+          python3 platforms/3ds/prepare.py
+          docker run --rm -v "$PWD:/work" -w /work devkitpro/devkitarm@sha256:116afba8df8453961de2936ffab20dd441edf4d682856c1ec8b0e53d7ed0bbf5 make -j4 -f platforms/3ds/Makefile package
+          cd build/ctr
+          curl -fsSL --retry 3 https://github.com/3DSGuy/Project_CTR/releases/download/makerom-v0.19.0/makerom-v0.19.0-ubuntu_x86_64.zip -o makerom.zip
+          curl -fsSL --retry 3 https://github.com/carstene1ns/3ds-bannertool/releases/download/1.2.3/bannertool-1.2.3-linux.tar.gz -o banner.tar.gz
+          echo '287b809dec064e0ad597e3d272c49ecb7eed41693d5ee6fef9d8a8aa24c2497e  makerom.zip' | sha256sum -c -
+          echo '748519d200519db18e9fd00c332ac32f5411e41230258291e89953a76c1f7155  banner.tar.gz' | sha256sum -c -
+          unzip -j makerom.zip '*makerom'
+          tar xf banner.tar.gz
+          chmod +x makerom
+          "$(find . -type f -name bannertool -print -quit)" makebanner -i banner.png -a banner.wav -o SHIN.bnr
+          ./makerom -f cia -o SHIN.cia -target t -exefslogo -rsf ../../platforms/3ds/shin.rsf -elf SHIN.elf -icon SHIN.smdh -banner SHIN.bnr -DAPP_ROMFS=romfs -ver 64
+          cd ../..
+          python3 platforms/3ds/verify.py --cia
+          for ext in 3dsx cia; do cp "build/ctr/SHIN.$ext" "dist/SHIN_3DS_0.4.0.$ext"; done
+      - shell: bash
+        run: |
+          cd dist
+          sha256sum SHIN_* | tee "${{ matrix.port }}.sha256"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SHIN-${{ matrix.port }}
+          path: dist/*
+          compression-level: 0
+          if-no-files-found: error
   release:
     if: github.ref == 'refs/heads/main' && inputs.upload_release
-    needs: desktop
+    needs: [desktop, ports]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -61,5 +125,5 @@ jobs:
         run: |
           set -euo pipefail
           sha256sum -c *.sha256
-          test "$(gh release view v0.3.37 --json isDraft --jq .isDraft)" = true
-          gh release upload v0.3.37 SHIN_Linux_0.3.37-*.AppImage SHIN_macOS_0.3.37_Universal.zip
+          test "$(gh release view v0.4.0 --json isDraft --jq .isDraft)" = true
+          gh release upload v0.4.0 SHIN_*

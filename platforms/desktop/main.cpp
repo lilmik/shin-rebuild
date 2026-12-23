@@ -83,7 +83,7 @@ public:
 #include <hilog/log.h>
 #endif
 #ifndef SHIN_HOST_VERSION
-#define SHIN_HOST_VERSION "0.3.37"
+#define SHIN_HOST_VERSION "0.4.0"
 #endif
 static void startup_log(const char*phase,const char*detail="")noexcept{
 #ifdef SHIN_IOS

@@ -8,4 +8,4 @@ else { python "$root/tools/prepare_mobile.py" --platform android }
 if ($LASTEXITCODE) { throw 'Asset preparation failed' }
 & "$PSScriptRoot/gradlew.bat" -p $PSScriptRoot :app:assembleRelease --console=plain
 if ($LASTEXITCODE) { throw 'Android build failed' }
-Copy-Item "$PSScriptRoot/app/build/outputs/apk/release/app-release.apk" "$root/../SHIN_Android_0.3.36-arm64.apk"
+Copy-Item "$PSScriptRoot/app/build/outputs/apk/release/app-release.apk" "$root/../SHIN_Android_0.4.0-arm64.apk"

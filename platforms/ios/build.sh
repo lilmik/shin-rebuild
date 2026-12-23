@@ -22,7 +22,7 @@ mkdir -p build/dist
 stage=$(mktemp -d "$PWD/build/ios/package.XXXXXX")
 mkdir "$stage/Payload"
 ditto "$app" "$stage/Payload/SHIN.app"
-ditto -c -k --norsrc --keepParent "$stage/Payload" build/dist/SHIN_iOS_0.3.39_arm64_development.ipa
+ditto -c -k --norsrc --keepParent "$stage/Payload" build/dist/SHIN_iOS_0.4.0_arm64_development.ipa
 
 # Public releases must exclude the device list and development signature.
 public=$(mktemp -d "$PWD/build/ios/public.XXXXXX")
@@ -32,4 +32,4 @@ cp "$app"/{SHIN,Info.plist,PkgInfo,LICENSE,THIRD_PARTY.md,Icon60*.png} "$bundle/
 ditto "$app/assets" "$bundle/assets"
 codesign --remove-signature "$bundle/SHIN"
 if codesign -d "$bundle/SHIN" 2>/dev/null; then exit 1; fi
-ditto -c -k --norsrc --keepParent "$public/Payload" build/dist/SHIN_iOS_iPadOS_0.3.39_arm64_unsigned.ipa
+ditto -c -k --norsrc --keepParent "$public/Payload" build/dist/SHIN_iOS_iPadOS_0.4.0_arm64_unsigned.ipa

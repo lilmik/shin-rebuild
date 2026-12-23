@@ -1,4 +1,4 @@
-# Linux / macOS desktop port (0.3.37)
+# Linux / macOS desktop port (0.4.0)
 
 Uses SDL2, SDL2_mixer and the shared OpenGL GPU presenter. Gameplay, maps, FLAC decoding, save unlock rules, three filters and opening artwork use the existing portable game code. This entry point shares behaviour with the Switch SDL host, not the Windows-specific audio/window backend.
 

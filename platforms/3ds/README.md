@@ -1,8 +1,8 @@
-# SHIN 3DS 0.3.36 测试版
+# SHIN 3DS 0.4.0 测试版
 
 ## 运行
 
-把 `SHIN_3DS_0.3.36.3dsx` 复制到 SD 卡的 `/3ds/SHIN/` 目录，通过 Homebrew Launcher 打开，也可以在 Azahar 中直接打开。支持安装自制应用的环境可使用 `SHIN_3DS_0.3.36.cia`。安装版的 Title ID 为 `000400000F5B3600`，首次安装包内部版本号为 1。两个版本都内置图标、音乐、音效和图像资源。游戏使用上屏 400×240 的二维画面，下屏显示按键提示。
+把 `SHIN_3DS_0.4.0.3dsx` 复制到 SD 卡的 `/3ds/SHIN/` 目录，通过 Homebrew Launcher 打开，也可以在 Azahar 中直接打开。支持安装自制应用的环境可使用 `SHIN_3DS_0.4.0.cia`。安装版的 Title ID 为 `000400000F5B3600`，内部版本号为 64。两个版本都内置图标、音乐、音效和图像资源。游戏使用上屏 400×240 的二维画面，下屏显示按键提示。
 
 游戏通过 [OpenDSP](https://github.com/Cellenseres/OpenDSP/blob/5629b9108aa479180bc54d9f4a42cfa1466b4b59/docs/GUIDE.md) 加载内置的开源 DSP 固件，用 NDSP 接口混音，无需另备 `dspfirm.cdc`。许可文本保存在 RomFS 的 `licenses.txt`。下屏显示 `Audio unavailable (OpenDSP)` 时，音频初始化或缓冲区分配失败，游戏仍可静音运行。
 

@@ -38,8 +38,8 @@ try {
     try {
         & $banner makebanner -i banner.png -a banner.wav -o SHIN.bnr
         if ($LASTEXITCODE) { throw "3DS banner creation failed" }
-        # First installable release. CIA's four-bit micro field cannot hold 36.
-        & $makerom -f cia -o SHIN.cia -target t -exefslogo -rsf ../../platforms/3ds/shin.rsf -elf SHIN.elf -icon SHIN.smdh -banner SHIN.bnr -DAPP_ROMFS=romfs -ver 1
+        # CIA version 0.4.0 = (4 << 4).
+        & $makerom -f cia -o SHIN.cia -target t -exefslogo -rsf ../../platforms/3ds/shin.rsf -elf SHIN.elf -icon SHIN.smdh -banner SHIN.bnr -DAPP_ROMFS=romfs -ver 64
         if ($LASTEXITCODE) { throw "CIA packaging failed" }
     } finally {
         Pop-Location
@@ -47,7 +47,7 @@ try {
     python platforms/3ds/verify.py --cia
     if ($LASTEXITCODE) { throw "3DS package verification failed" }
     foreach ($ext in "3dsx","cia") {
-        Copy-Item -LiteralPath "build/ctr/SHIN.$ext" -Destination "../SHIN_3DS_0.3.36.$ext"
+        Copy-Item -LiteralPath "build/ctr/SHIN.$ext" -Destination "../SHIN_3DS_0.4.0.$ext"
     }
 } finally {
     Pop-Location

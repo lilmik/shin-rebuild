@@ -1,6 +1,6 @@
 set(ios_dir "${CMAKE_CURRENT_LIST_DIR}")
 target_sources(shin_portable PRIVATE "${ios_dir}/ios_entry.cpp")
-target_compile_definitions(shin_portable PRIVATE SHIN_IOS SHIN_MOBILE SHIN_GLES SHIN_HOST_VERSION="0.3.39")
+target_compile_definitions(shin_portable PRIVATE SHIN_IOS SHIN_MOBILE SHIN_GLES SHIN_HOST_VERSION="0.4.0")
 set_target_properties(shin_portable PROPERTIES
  XCODE_GENERATE_SCHEME TRUE
  MACOSX_BUNDLE_INFO_PLIST "${ios_dir}/Info.plist.in"

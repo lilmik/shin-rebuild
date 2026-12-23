@@ -5,8 +5,8 @@
 <key>CFBundleIdentifier</key><string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
 <key>CFBundleName</key><string>SHIN</string>
 <key>CFBundleDisplayName</key><string>蜡笔小新</string>
-<key>CFBundleVersion</key><string>339</string>
-<key>CFBundleShortVersionString</key><string>0.3.39</string>
+<key>CFBundleVersion</key><string>400</string>
+<key>CFBundleShortVersionString</key><string>0.4.0</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleIcons</key><dict><key>CFBundlePrimaryIcon</key><dict><key>CFBundleIconFiles</key><array><string>Icon60</string></array></dict></dict>
 <key>UIApplicationSceneManifest</key><dict>

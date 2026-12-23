@@ -26,5 +26,5 @@ $(DSP)/lib/libopendsp.a:
 $(OUT)/SHIN.elf: $(OBJECTS) $(DSP)/lib/libopendsp.a
 	$(CXX) $(ARCH) -specs=3dsx.specs -Wl,--gc-sections,-Map,$(OUT)/SHIN.map $^ -L$(CTR)/lib -lctru -lm -o $@
 $(OUT)/SHIN.smdh: $(OUT)/icon.png platforms/3ds/Makefile
-	smdhtool --create "SHIN Rebuild" "SHIN Rebuild 0.3.36 - Nintendo 3DS" "LiBaichuan" $< $@
+	smdhtool --create "SHIN Rebuild" "SHIN Rebuild 0.4.0 - Nintendo 3DS" "LiBaichuan" $< $@
 -include $(OBJECTS:.o=.d)
