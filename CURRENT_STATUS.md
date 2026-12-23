@@ -8,7 +8,7 @@
 | --- | --- | --- |
 | iOS / iPadOS | ARM64 未签名 IPA | iPhone XR 和 iPad A16 真机测试，iPhone Duo 模拟器验证折叠、展开及触控布局，未逐关测试 |
 | Windows x64 | ZIP | 原生 GUI 程序，保留关卡与小游戏调试入口 |
-| Switch | NRO | 校验程序结构和编译产物，待实机测试 |
+| Switch | NRO / NSP | 本地和自动构建的 NRO 完全一致，NSP 通过结构和内容哈希校验，待实机测试 |
 | Linux | 两个 AppImage | 分别面向 x86_64 与 aarch64，使用静态 SDL 库 |
 | macOS | Universal ZIP | x86_64 和 arm64 双架构，临时签名，无 Apple 公证 |
 | Android | ARM64 APK | 沿用测试签名，触控操作需继续实机验证 |

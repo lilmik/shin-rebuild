@@ -11,6 +11,7 @@
 /switch/build_manifest.json
 prod.keys
 title.keys
+/参考/switch.zip
 /platforms/android/.gradle/
 /platforms/android/.cxx/
 /platforms/android/app/.cxx/

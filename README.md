@@ -20,7 +20,7 @@
 | HarmonyOS NEXT 5.0.4+ | ARM64 HAP 未签名，需自行配置调试签名后安装。见[真机调试说明](platforms/MOBILE_README.md) |
 | Linux x86_64 / ARM64 | 用 `uname -m` 区分 x86_64 和 aarch64，给对应 AppImage 增加执行权限后运行 |
 | Android ARM64 | APK 采用项目现有测试签名。已安装其他签名的版本时请先备份存档 |
-| Switch | NRO，用自制应用启动器打开 |
+| Switch | NRO 用于自制应用启动器，NSP 用于支持安装自制应用的环境 |
 | 3DS | 3DSX 可直接在 Azahar 中打开，CIA 用于安装。详见 [按键与构建说明](platforms/3ds/README.md) |
 
 3DS 版内置 OpenDSP。使用 Azahar 时建议将模拟速度保持在 100%，过低的速度限制可能导致声音断续。
