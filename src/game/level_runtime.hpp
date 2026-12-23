@@ -1,6 +1,7 @@
 #include <cmath>
 #include "game_rules.hpp"
 #pragma once
+#include "story_panel.hpp"
 #include "player_animation.hpp"
 #include "flying_stage.hpp"
 #include "flying_scenery.hpp"
@@ -208,10 +209,7 @@ class LevelRuntime:public PlayerContext,public ProjectileContext,public game::Ob
  }
  // Independent 640x480 story panels must not inherit the preceding world-camera origin.
  void draw_story_panel(IndexedSurface&target,const std::vector<MenuDraw>&draws){
-  int ox=target.origin_x,oy=target.origin_y;bool clip=target.clip_core;
-  target.origin_x=(target.width-640)/2;target.origin_y=(target.height-480)/2;target.clip_core=false;target.border_rgb.clear();target.clear();
-  for(const auto&d:draws)target.blit(assets_.image(d.resource),d.x,d.y,d.color_key);
-  target.origin_x=ox;target.origin_y=oy;target.clip_core=clip;
+  blit_story_layers(target,assets_,draws);
  }
  const IndexedSurface& placement_sprite(const game::MapPlacement&m){return assets_.image(map_placement_asset(m.type));}
  void prepare_static_scene_objects(){fixed_scenery_.clear();if(scene_.stage==2)flying_scenery_.prepare(scene_.placements,assets_);for(auto&m:scene_.placements)if(m.type==0x74){auto&im=placement_sprite(m);fixed_scenery_.push_back({m.pixel_x(im.width),m.pixel_y(im.height),map_placement_asset(m.type)});}for(std::size_t i=0;i<scene_.placements.size();++i){auto&m=scene_.placements[i];if(m.type!=0x5f)continue;const auto&im=assets_.image("fire1.raw");fire_traps_.spawn(int(i),m.pixel_x(placement_sprite(m).width),m.pixel_y(placement_sprite(m).height));auto&e=fire_traps_.objects.back().e;e.at(0xc)=im.width;e.at(0x10)=im.height;spawned_[i]=true;}for(std::size_t i=0;i<scene_.placements.size();++i){auto&m=scene_.placements[i];if(!Level1SceneObjects::supports(m.type))continue;int w=32,h=32;const char*resource=m.type==0x57?"mole_m.app":m.type==0x7b?"gamecar.app":m.type==0x7c?"gamech_b.app":m.type==0x7d?"gamepuzl.app":m.type==0x7e?"gamecard.app":nullptr;if(resource){const auto&im=assets_.image(resource);w=im.width;h=im.height;}scene_objects_.spawn(m.type,m.pixel_x(w),m.pixel_y(h),int(i));spawned_[i]=true;}}

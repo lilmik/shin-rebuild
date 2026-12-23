@@ -64,7 +64,7 @@ public:
    }
    if(name=="evframe.app"){
     std::vector<unsigned> counts(256*256,0);
-    for(int y=0;y<480;++y)for(int x=0;x<640;++x)if(x<138||x>501||y<114||y>366)++counts[unsigned(original.indices[y*640+x])*256+surface.pixels[y*640+x]];
+    for(int y=0;y<480;++y)for(int x=0;x<640;++x)if(x<138||x>501||y<114||y>=366)++counts[unsigned(original.indices[y*640+x])*256+surface.pixels[y*640+x]];
     std::array<unsigned char,256> colors{};
     for(int i=0;i<256;++i){unsigned best=0;colors[i]=surface.pixels[0];for(int j=0;j<256;++j)if(counts[i*256+j]>best){best=counts[i*256+j];colors[i]=static_cast<unsigned char>(j);}}
     for(auto&c:pattern)c=colors[c];
@@ -106,7 +106,7 @@ public:
     }
    }
    surface.wallpaper=pattern;
-   for(std::size_t i=0;i<pattern.size();++i)if(name!="savebg.app"&&(name=="tt0001.app"||(name=="gmover.app"?surface.pixels[i]==original.indices[i]:(name=="evframe.app"?(int(i%640)<138||int(i%640)>501||int(i/640)<114||int(i/640)>366):surface.pixels[i]==original.indices[i]))))surface.pixels[i]=pattern[i];
+   for(std::size_t i=0;i<pattern.size();++i)if(name!="savebg.app"&&(name=="tt0001.app"||(name=="gmover.app"?surface.pixels[i]==original.indices[i]:(name=="evframe.app"?(int(i%640)<138||int(i%640)>501||int(i/640)<114||int(i/640)>=366):surface.pixels[i]==original.indices[i]))))surface.pixels[i]=pattern[i];
    surface.repeat_x=400;surface.repeat_y=320;
   }
   if(name.rfind("tvnoise",0)==0&&surface.width==138&&surface.height==123){surface.height=120;surface.pixels.resize(138*120);}

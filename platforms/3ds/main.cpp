@@ -1,5 +1,6 @@
 #include "game/level_runtime.hpp"
 #include "game/stage_intro.hpp"
+#include "game/story_panel.hpp"
 #include "game/stage_select.hpp"
 #include "game/menu_audio.hpp"
 #include "game/startup_sequence.hpp"
@@ -139,6 +140,7 @@ struct Game {
         }
         previousDraws=list;
         dirty=true;
+        if(scene==Scene::intro){shin::blit_story_layers(frame,assets,list);return;}
         frame.clip_core=false;
         frame.border_rgb.clear();
         frame.clear();

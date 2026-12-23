@@ -16,6 +16,7 @@
 #include "game/cheat_menu.hpp"
 #include "game/level1_cutscenes.hpp"
 #include "game/stage_intro.hpp"
+#include "game/story_panel.hpp"
 #include "platform/game_audio.hpp"
 #include "platform/native_backend.hpp"
 #include "platform/frame_pacer.hpp"
@@ -105,7 +106,7 @@ int main(int argc,char** argv){
     throw std::runtime_error("level event not yet implemented: "+std::to_string(id));
    };
    scheduler.create(8,[&,stage](shin::Scheduler::Node& self){if(pressed(0x46d4f0)){self.state=2;show_menu();return;}
-    if(level_intro){auto f=level_intro->update(now_ms(),pressed(0x46d4e8));render(f.draws);for(auto sound:f.stop_sounds)audio.stop_sound(sound);for(auto sound:f.sounds)audio.play_sound(sound);if(f.action==shin::CutsceneFrame::resume_level){level_intro.reset();scene=stage==0?"level1":"stage_"+std::to_string(stage);}return;}
+    if(level_intro){auto f=level_intro->update(now_ms(),pressed(0x46d4e8));shin::blit_story_layers(frame,assets,f.draws);for(auto sound:f.stop_sounds)audio.stop_sound(sound);for(auto sound:f.sounds)audio.play_sound(sound);if(f.action==shin::CutsceneFrame::resume_level){level_intro.reset();scene=stage==0?"level1":"stage_"+std::to_string(stage);}return;}
     level->tick(input(),frame);if(standalone_bonus&&!level->subgame_active()){standalone_bonus=false;self.state=2;show_select();return;}if(level->completed()){if(progress.complete(level->stage_index())&&!fresh_start)save_progress();self.state=2;scene="stage_complete";if(window)SetWindowTextW(window->handle(),L"蜡笔小新1-重构版");if(level->stage_index()<6)show_level(level->stage_index()+1);else show_select();}
     else if(level->wants_menu()){self.state=2;show_menu();}});
   };

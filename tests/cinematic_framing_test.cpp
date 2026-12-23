@@ -1,6 +1,46 @@
 #include "../src/game/level_runtime.hpp"
 #include <iostream>
 #include <stdexcept>
+#include "../src/game/stage_intro.hpp"
+#include <set>
+
+static void check_panels(shin::AssetStore& assets){
+ using namespace shin;
+ std::set<std::string> seen;
+ const auto& background=assets.image("evframe.app");
+ auto check=[&](auto scene){
+  for(unsigned t=0;t<400;++t){
+   auto f=scene.update(t*10000,false);
+   if(f.draws.empty())return;
+   const auto& name=f.draws.at(1).resource;
+   if(!seen.insert(name).second)continue;
+   const auto& picture=assets.image(name);
+   const int pad=(picture.width-360)/2;
+   if((pad!=0&&pad!=2)||picture.height!=248+2*pad)throw std::runtime_error(name);
+   // Check the panel before any moving foreground sprites are added.
+   f.draws.resize(2);
+   for(auto size:{std::pair{640,480},std::pair{853,480},std::pair{640,560}}){
+    IndexedSurface frame(size.first,size.second);
+    frame.origin_x=-21;frame.origin_y=47;frame.clip_core=true;
+    blit_story_layers(frame,assets,f.draws);
+    if(frame.origin_x!=-21||frame.origin_y!=47||!frame.clip_core)throw std::runtime_error("camera changed");
+    for(int y=-3;y<251;++y)for(int x=-3;x<363;++x){
+     auto expected=background.pixels[(116+y)*640+140+x];
+     if(x>=0&&x<360&&y>=0&&y<248){
+      auto c=picture.pixels[(y+pad)*picture.width+x+pad];
+      if(c!=254)expected=c;
+     }
+     if(frame.pixels[((frame.height-248)/2+y)*frame.width+(frame.width-360)/2+x]!=expected)
+      throw std::runtime_error("misaligned panel "+name);
+    }
+   }
+  }
+  throw std::runtime_error("story sequence did not end");
+ };
+ for(int stage=0;stage<7;++stage)check(StageIntro(stage));
+ check(Stage2ExitCutscene{});check(BoosterEnding{});check(GlobalEnding(0));
+ std::cout<<seen.size()<<" unique panel images checked at three sizes\n";
+}
 namespace shin {struct LevelRuntimeTestAccess {
  static void check(LevelRuntime&r,AssetStore&a,int stage){
   auto require=[](bool ok){if(!ok)throw std::runtime_error("cinematic framing invariant");};
@@ -47,4 +87,4 @@ namespace shin {struct LevelRuntimeTestAccess {
   std::cout<<"stage "<<stage+1<<" cast visible, smooth pan, world camera unchanged\n";
  }
 };}
-int main(int argc,char**argv){if(argc!=2)return 2;shin::AssetStore a(argv[1]);for(int stage=0;stage<7;++stage){std::cerr<<"checking "<<stage+1<<"\n";try{shin::LevelRuntime r(a,argv[1],stage);shin::LevelRuntimeTestAccess::check(r,a,stage);}catch(const std::exception&e){std::cerr<<e.what()<<"\n";return 1;}}}
+int main(int argc,char**argv){if(argc!=2)return 2;shin::AssetStore a(argv[1]);check_panels(a);for(int stage=0;stage<7;++stage){std::cerr<<"checking "<<stage+1<<"\n";try{shin::LevelRuntime r(a,argv[1],stage);shin::LevelRuntimeTestAccess::check(r,a,stage);}catch(const std::exception&e){std::cerr<<e.what()<<"\n";return 1;}}}

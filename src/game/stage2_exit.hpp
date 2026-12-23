@@ -9,7 +9,7 @@ public:
  unsigned phase()const{return phase_;}
  CutsceneFrame update(unsigned now,bool space,bool render=true){
   CutsceneFrame f;if(done_)return f;
-  if(render)f.draws={{"evframe.app",0,0,false},{stage2_exit_assets[stage2_exit_sequence[phase_]],140,115,true}};
+  if(render)f.set_panel(stage2_exit_assets[stage2_exit_sequence[phase_]]);
   if(phase_==0&&ticks_==0)started_=now;
   if(phase_==0&&ticks_==1)f.sounds.push_back(0x77fc44);
   if(phase_==6&&ticks_==0)f.sounds.push_back(0x77fbac);

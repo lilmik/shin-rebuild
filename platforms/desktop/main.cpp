@@ -23,6 +23,7 @@
 #include "game/level_runtime.hpp"
 #include "cheat_controls.hpp"
 #include "game/stage_intro.hpp"
+#include "game/story_panel.hpp"
 #include "game/stage_select.hpp"
 #include "game/menu.hpp"
 #include "game/menu_audio.hpp"
@@ -241,6 +242,8 @@ display_height);shin::IndexedSurface frame(view.logical_width,view.logical_heigh
  };
  while(SDL_PollEvent(&event)){
 #ifdef SHIN_MOBILE
+ // Do not carry a splash-screen press into the menu or toggle HIDE invisibly.
+ if(starting && (event.type==SDL_FINGERDOWN || event.type==SDL_FINGERMOTION || event.type==SDL_FINGERUP))continue;
  if(event.type==SDL_FINGERDOWN){
   // SDL reports normalized window coordinates. Match the viewport used by draw().
   int dw=0,dh=0;
@@ -369,7 +372,7 @@ display_height);shin::IndexedSurface frame(view.logical_width,view.logical_heigh
  else if(option_menu){auto f=options.update({up,down,enter,escape});draw(f.draws);if(f.stop_cd)audio.stop_music();if(f.action==shin::OptionAction::main_menu)back_menu();else if(f.action!=shin::OptionAction::none){option_menu=false;settings=std::make_unique<shin::SettingsMenu>(f.action==shin::OptionAction::choice_zero_callback_42f9a0?shin::SettingsMenu::speed_mode:shin::SettingsMenu::scroll_mode,speed);}}
  else if(settings){auto f=settings->update({up,down,bool(input.read(0x46d4b8)),bool(input.read(0x46d4bc)),enter,escape},speed,scrolling);draw(f.draws);if(f.stop_cd)audio.stop_music();if(f.action==shin::SettingsFrame::manual_speed)settings=std::make_unique<shin::SettingsMenu>(shin::SettingsMenu::speed_slider,speed);else if(f.action==shin::SettingsFrame::option_menu){settings.reset();option_menu=true;options=shin::OptionMenu();}else if(f.action==shin::SettingsFrame::main_menu)back_menu();else if(f.action==shin::SettingsFrame::benchmark_auto||f.action==shin::SettingsFrame::benchmark_manual){unsigned began_calibration=SDL_GetTicks();for(int pass=0;pass<10;++pass)frame.blit(assets.image("tt0001.app"),0,0,true);shin::SettingsMenu::complete_calibration(speed,SDL_GetTicks()-began_calibration,f.action==shin::SettingsFrame::benchmark_auto);back_menu();}}
  else if(selecting){if(escape){back_menu();continue;}for(auto&d:select.draw(tick))frame.blit(assets.image(d.resource),d.x,d.y,d.color_key);auto result=select.update({bool(input.read(0x46d4b8)),bool(input.read(0x46d4bc)),bool(input.read(0x46d4b0)),bool(input.read(0x46d4b4)),bool(input.read(0x46d4e8)),bool(input.read(0x46d4ec)),false});if(result.action==shin::SelectResult::start_stage)start(unsigned(result.index));else if(result.action==shin::SelectResult::start_bonus){start(result.index==3?1:0);intro.reset();standalone_bonus=true;shin::game::EntityPayload entry;level->call(result.index==0?0x401d10:result.index==1?0x41c810:result.index==2?0x41ba30:result.index==4?0x4245a0:0x43d120,level->player,entry,{});}}
- else if(intro){auto f=intro->update(game_time(),input.read(0x46d4e8)!=0);for(auto&d:f.draws)frame.blit(assets.image(d.resource),d.x,d.y,d.color_key);for(auto id:f.stop_sounds)audio.stop(id);for(auto id:f.sounds)audio.original(id);if(f.action==shin::CutsceneFrame::resume_level)intro.reset();}
+ else if(intro){auto f=intro->update(game_time(),input.read(0x46d4e8)!=0);shin::blit_story_layers(frame,assets,f.draws);for(auto id:f.stop_sounds)audio.stop(id);for(auto id:f.sounds)audio.original(id);if(f.action==shin::CutsceneFrame::resume_level)intro.reset();}
  else{
 #ifdef SHIN_MOBILE
  level->mobile_safe_camera(view.logical_width,view.origin_x);
@@ -411,7 +414,7 @@ display_height);shin::IndexedSurface frame(view.logical_width,view.logical_heigh
  }
 #ifdef SHIN_MOBILE
  // A hidden overlay costs no texture uploads or draw calls.
- if(!cheats.open() && !touch.hidden() && output_w>0 && output_h>0){
+ if(!starting && !cheats.open() && !touch.hidden() && output_w>0 && output_h>0){
   const int touch_w=std::clamp(points_w*2,960,1920);
   const int touch_h=std::clamp(int(1LL*touch_w*output_h/output_w),1,2048);
   const auto state=touch.state_mask(SDL_GetTicks());

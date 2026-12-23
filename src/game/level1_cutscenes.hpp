@@ -3,7 +3,11 @@
 #include <cstdint>
 namespace shin {
 #include "cutscene_tables.inc"
-struct CutsceneFrame {std::vector<MenuDraw>draws;std::vector<unsigned>sounds;unsigned cd_track=0;enum Action{none,resume_level,credits,main_menu}action=none;};
+struct CutsceneFrame {std::vector<MenuDraw>draws;std::vector<unsigned>sounds;unsigned cd_track=0;enum Action{none,resume_level,credits,main_menu}action=none;
+ void set_panel(const char* resource){
+  draws={{"evframe.app",0,0,false},{resource,140,116,true}};
+ }
+};
 // Original callbacks43fe50/4493e0: drawing precedes skip/time advancement.
 class Level1Intro {
  unsigned phase_=0,ticks_=0,started_=0;bool done_=false;
@@ -11,7 +15,7 @@ public:
  unsigned phase()const{return phase_;}
  CutsceneFrame update(unsigned now,bool space,bool render=true){
   CutsceneFrame f;if(done_)return f;
-  if(render)f.draws={{"evframe.app",0,0,false},{intro_assets[intro_sequence[phase_]],140,115,true}};
+  if(render)f.set_panel(intro_assets[intro_sequence[phase_]]);
   if(ticks_==0){if(phase_==0)started_=now;switch(phase_){case 4:f.sounds.push_back(0x77ff84);break;case 12:f.sounds.push_back(0x77fd50);break;case 13:f.sounds.push_back(0x77fcec);break;case 17:f.sounds.push_back(0x77ff80);break;case 29:f.sounds.push_back(0x77fce8);break;case 33:f.sounds.push_back(0x77ff8c);break;}}
   if(space){done_=true;f.action=CutsceneFrame::resume_level;return f;}
   ++ticks_;if(unsigned(now-started_)>intro_duration[intro_sequence[phase_]]){started_=now;ticks_=0;if(++phase_==41){done_=true;f.action=CutsceneFrame::resume_level;}}
@@ -26,7 +30,7 @@ public:
  CutsceneFrame update(unsigned now,bool space,bool render=true){
   CutsceneFrame f;if(done_)return f;
   if(first_){first_=false;f.cd_track=11;f.sounds.push_back(0x78f8ac);}
-  if(render){f.draws={{"evframe.app",0,0,false},{ending_assets[ending_sequence[phase_]],140,115,true}};if(phase_>6){f.draws.push_back({"airplane.app",airplane_x_,airplane_y_,true});airplane_x_+=2;--airplane_y_;}}
+  if(render){f.set_panel(ending_assets[ending_sequence[phase_]]);if(phase_>6){f.draws.push_back({"airplane.app",airplane_x_,airplane_y_,true});airplane_x_+=2;--airplane_y_;}}
   if(space){done_=true;f.action=CutsceneFrame::credits;return f;}
   ++ticks_;if(unsigned(now-started_)>ending_duration[ending_sequence[phase_]]){started_=now;ticks_=0;if(++phase_==23){done_=true;f.action=CutsceneFrame::credits;}}
   return f;

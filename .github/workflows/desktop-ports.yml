@@ -6,6 +6,10 @@ on:
         description: Skip macOS when packaging Universal locally
         type: boolean
         default: false
+      stage_refresh:
+        description: Stage verified replacements under unique names on the published v0.4.0 release
+        type: boolean
+        default: false
       upload_release:
         description: Upload verified builds to the existing v0.4.0 draft
         type: boolean
@@ -109,7 +113,7 @@ jobs:
           compression-level: 0
           if-no-files-found: error
   release:
-    if: github.ref == 'refs/heads/main' && inputs.upload_release
+    if: github.ref == 'refs/heads/main' && (inputs.upload_release || inputs.stage_refresh)
     needs: [desktop, ports]
     runs-on: ubuntu-24.04
     permissions:
@@ -119,12 +123,20 @@ jobs:
         with:
           pattern: SHIN-*
           merge-multiple: true
-      - name: Upload only to the draft
+      - name: Upload verified packages
         env:
+          STAGE_REFRESH: ${{ inputs.stage_refresh }}
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
           sha256sum -c *.sha256
-          test "$(gh release view v0.4.0 --json isDraft --jq .isDraft)" = true
-          gh release upload v0.4.0 SHIN_*
+          draft=$(gh release view v0.4.0 --json isDraft --jq .isDraft)
+          if [[ "$STAGE_REFRESH" == true ]]; then
+            test "$draft" = false
+            for file in SHIN_*; do mv "$file" "pending-$GITHUB_SHA-$file"; done
+            gh release upload v0.4.0 pending-"$GITHUB_SHA"-SHIN_*
+          else
+            test "$draft" = true
+            gh release upload v0.4.0 SHIN_*
+          fi
